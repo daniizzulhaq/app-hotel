@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class BookingCheckinRequest extends FormRequest
+{
+    use PaymentRules;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'checkin_time' => ['nullable', 'date_format:H:i'],
+            'checkout_time' => ['nullable', 'date_format:H:i'],
+        ] + $this->paymentRules();
+    }
+
+    public function attributes(): array
+    {
+        return $this->paymentAttributes() + ['checkin_time' => 'jam masuk', 'checkout_time' => 'jam cekout'];
+    }
+}

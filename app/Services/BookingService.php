@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\BookingStatus;
+use App\Enums\CashCategory;
+use App\Enums\PaymentMethod;
+use App\Enums\RoomStatus;
+use App\Enums\StayStatus;
+use App\Exceptions\BusinessException;
+use App\Models\Booking;
+use App\Models\Room;
+use App\Models\User;
+use App\Support\TransactionCode;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class BookingService
+{
+    public function __construct(private readonly PaymentService $payments) {}
+
+    /**
+     * Kamar yang bisa dibooking untuk rentang [from, to): tidak perbaikan,
+     * tidak ada booking aktif yang beririsan, dan tidak ada tamu aktif yang
+     * jadwal cekoutnya melewati tanggal masuk.
+     */
+    public function availableRooms(string $from, string $to, ?int $exceptBookingId = null): Collection
+    {
+        return Room::query()
+            ->with('roomType:id,name,price_per_night,capacity')
+            ->where('status', '!=', RoomStatus::Perbaikan->value)
+            ->whereDoesntHave('bookings', fn (Builder $q) => $q->overlapping($from, $to)
+                ->when($exceptBookingId, fn ($q) => $q->whereKeyNot($exceptBookingId)))
+            ->whereDoesntHave('stays', fn (Builder $q) => $q->where('status', StayStatus::Aktif->value)
+                ->whereDate('planned_checkout_at', '>', $from))
+            ->orderBy('floor')
+            ->orderBy('number')
+            ->get();
+    }
+
+    /** Booking aktif lain yang bentrok dengan kamar & rentang tanggal ini. */
+    public function conflict(int $roomId, string $from, string $to, ?int $exceptBookingId = null): ?Booking
+    {
+        return Booking::query()
+            ->where('room_id', $roomId)
+            ->overlapping($from, $to)
+            ->when($exceptBookingId, fn ($q) => $q->whereKeyNot($exceptBookingId))
+            ->with('guest:id,name')
+            ->first();
+    }
+
+    public function assertNoConflict(Room $room, CarbonInterface|string $from, CarbonInterface|string $to, ?int $exceptBookingId = null): void
+    {
+        $from = Carbon::parse($from)->toDateString();
+        $to = Carbon::parse($to)->toDateString();
+
+        if ($from === $to) {
+            $to = Carbon::parse($to)->addDay()->toDateString();
+        }
+
+        if ($booking = $this->conflict($room->id, $from, $to, $exceptBookingId)) {
+            throw new BusinessException(sprintf(
+                'Kamar %s sudah dibooking %s (%s s/d %s, %s).',
+                $room->number, $booking->guest->name, tanggal($booking->check_in_date, 'j M'),
+                tanggal($booking->check_out_date, 'j M Y'), $booking->code,
+            ));
+        }
+    }
+
+    private function assertRoomBookable(Room $room, string $from, string $to, ?int $exceptBookingId = null): void
+    {
+        if ($room->status === RoomStatus::Perbaikan) {
+            throw new BusinessException("Kamar {$room->number} sedang perbaikan.");
+        }
+
+        $this->assertNoConflict($room, $from, $to, $exceptBookingId);
+
+        $busy = $room->stays()
+            ->where('status', StayStatus::Aktif->value)
+            ->whereDate('planned_checkout_at', '>', $from)
+            ->exists();
+
+        if ($busy) {
+            throw new BusinessException("Kamar {$room->number} masih ditempati tamu pada tanggal tersebut.");
+        }
+    }
+
+    public function create(array $data, User $user): Booking
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $room = Room::query()->whereKey($data['room_id'])->lockForUpdate()->firstOrFail();
+            $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date']);
+
+            $dp = (int) ($data['down_payment'] ?? 0);
+
+            $booking = Booking::query()->create([
+                'code' => TransactionCode::next(TransactionCode::BOOKING, Booking::class),
+                'guest_id' => $data['guest_id'],
+                'room_id' => $room->id,
+                'check_in_date' => $data['check_in_date'],
+                'check_out_date' => $data['check_out_date'],
+                'down_payment' => $dp,
+                'status' => BookingStatus::Pending,
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $user->id,
+            ]);
+
+            if ($dp > 0) {
+                $this->payments->record(
+                    $dp, PaymentMethod::from($data['payment_method']), $user,
+                    [CashCategory::DpBooking->value => $dp], null, $booking,
+                    "DP booking {$booking->code} - Kamar {$room->number}",
+                );
+            }
+
+            $this->syncRoom($room);
+
+            return $booking;
+        });
+    }
+
+    public function update(Booking $booking, array $data): Booking
+    {
+        return DB::transaction(function () use ($booking, $data) {
+            $booking = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== BookingStatus::Pending) {
+                throw new BusinessException('Hanya booking berstatus menunggu yang bisa diubah.');
+            }
+
+            $oldRoomId = $booking->room_id;
+            $rooms = Room::query()->whereIn('id', array_unique([$oldRoomId, (int) $data['room_id']]))->lockForUpdate()->get()->keyBy('id');
+            $room = $rooms[(int) $data['room_id']];
+
+            $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date'], $booking->id);
+
+            $booking->update([
+                'guest_id' => $data['guest_id'],
+                'room_id' => $room->id,
+                'check_in_date' => $data['check_in_date'],
+                'check_out_date' => $data['check_out_date'],
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $rooms->each(fn (Room $r) => $this->syncRoom($r));
+
+            return $booking;
+        });
+    }
+
+    /** Batalkan booking. DP yang sudah dibayar tetap tercatat sebagai pemasukan (hangus). */
+    public function cancel(Booking $booking): void
+    {
+        DB::transaction(function () use ($booking) {
+            $booking = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== BookingStatus::Pending) {
+                throw new BusinessException('Booking ini tidak bisa dibatalkan.');
+            }
+
+            $booking->update(['status' => BookingStatus::Cancelled]);
+
+            $room = Room::query()->whereKey($booking->room_id)->lockForUpdate()->firstOrFail();
+            $this->syncRoom($room);
+        });
+    }
+
+    /**
+     * Sinkronkan status kamar dengan booking hari ini:
+     * tersedia ⇄ dipesan (status lain tidak disentuh).
+     */
+    public function syncRoom(Room $room): void
+    {
+        $hasArrival = $room->bookings()->overlapping(today()->toDateString(), today()->addDay()->toDateString())->exists();
+
+        if ($room->status === RoomStatus::Tersedia && $hasArrival) {
+            $room->update(['status' => RoomStatus::Dipesan]);
+        } elseif ($room->status === RoomStatus::Dipesan && ! $hasArrival) {
+            $room->update(['status' => RoomStatus::Tersedia]);
+        }
+    }
+
+    /** Dipanggil scheduler harian & saat dashboard dibuka. */
+    public function syncAllRooms(): int
+    {
+        $today = today()->toDateString();
+        $tomorrow = today()->addDay()->toDateString();
+        $arrival = fn (Builder $q) => $q->overlapping($today, $tomorrow);
+
+        $booked = Room::query()->where('status', RoomStatus::Tersedia->value)->whereHas('bookings', $arrival)
+            ->update(['status' => RoomStatus::Dipesan->value]);
+
+        $released = Room::query()->where('status', RoomStatus::Dipesan->value)->whereDoesntHave('bookings', $arrival)
+            ->update(['status' => RoomStatus::Tersedia->value]);
+
+        return $booked + $released;
+    }
+}
