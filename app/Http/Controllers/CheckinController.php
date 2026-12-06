@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Concerns\BuildsRoomOptions;
+use App\Http\Requests\CheckinGuestRequest;
 use App\Http\Requests\CheckinRequest;
+use App\Models\Guest;
 use App\Models\HotelSetting;
+use App\Models\Service;
 use App\Models\Stay;
 use App\Services\BillingCalculator;
 use App\Services\GroupCheckinService;
@@ -38,20 +41,46 @@ class CheckinController extends Controller
 
     public function create(Request $request): View
     {
+        $guestId = old('guest_id', $request->query('guest'));
+        $guest = $guestId ? Guest::query()->find($guestId) : null;
+        $selectedRoom = (int) old('room_id', $request->integer('room'));
+
+        if ($request->query('step') !== 'rooms' || ! $guest) {
+            return view('checkins.guest', [
+                'guest' => $guest,
+                'selectedRoom' => $selectedRoom,
+            ]);
+        }
+
         $setting = HotelSetting::current();
 
         return view('checkins.create', [
             'rooms' => $this->availableRoomOptions(),
-            'selectedRoom' => (int) old('room_id', $request->integer('room')),
-            'selectedGuest' => $this->selectedGuest(),
+            'selectedRoom' => $selectedRoom,
+            'guest' => $guest,
+            'services' => Service::query()->active()->orderBy('name')->get(['id', 'name', 'price']),
             'taxPercent' => $setting->tax_percent,
             'servicePercent' => $setting->service_percent,
-            'checkinTime' => $setting->checkinHour(),
             'checkoutTime' => $setting->checkoutHour(),
             'today' => today()->toDateString(),
             'nowTime' => now()->format('H:i'),
             'methods' => PaymentMethod::options(),
         ]);
+    }
+
+    public function saveGuest(CheckinGuestRequest $request): RedirectResponse
+    {
+        $data = $request->safe()->except(['guest_id', 'room']);
+        $guest = $request->filled('guest_id')
+            ? Guest::query()->findOrFail($request->integer('guest_id'))
+            : new Guest;
+        $guest->fill($data)->save();
+
+        return redirect()->route('checkins.create', array_filter([
+            'guest' => $guest->id,
+            'step' => 'rooms',
+            'room' => $request->integer('room') ?: null,
+        ]))->with('success', 'Data tamu tersimpan di Buku Tamu. Silakan pilih kamar.');
     }
 
     public function store(CheckinRequest $request, GroupCheckinService $checkins): RedirectResponse

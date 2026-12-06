@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\PaymentMethod;
 use App\Exceptions\BusinessException;
 use App\Models\Room;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -22,12 +23,15 @@ class GroupCheckinService
     {
         return DB::transaction(function () use ($data, $user, $transit) {
             $ids = $data['room_ids'] ?? [$data['room_id']];
-            $rooms = Room::query()->with('roomType')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $rooms = Room::query()->with('roomType')->whereIn('id', $ids)->orderBy('floor')->orderBy('number')->lockForUpdate()->get();
             if ($rooms->count() !== count($ids)) {
                 throw new BusinessException('Pilihan kamar tidak valid. Pilih kembali kamar yang tersedia.');
             }
 
-            $prices = $rooms->mapWithKeys(function ($room) use ($data, $transit) {
+            $serviceItems = $transit ? [] : $this->serviceItems($data['services'] ?? []);
+            $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
+            $serviceRoomId = $rooms->first()->id;
+            $prices = $rooms->mapWithKeys(function ($room) use ($data, $transit, $servicesTotal, $serviceRoomId) {
                 if ($transit) {
                     $packageId = ($data['mode'] === 'paket') ? (int) ($data['packages'][$room->id] ?? $data['transit_package_id'] ?? 0) : null;
                     if ($data['mode'] === 'paket' && ! $packageId) {
@@ -36,7 +40,7 @@ class GroupCheckinService
                     $hours = ($data['mode'] === 'manual') ? (int) $data['hours'] : null;
                     $price = $this->billing->transitPrice($room->roomType, $packageId, $hours)['price'];
                 } else {
-                    $price = $this->billing->estimateMenginap($room->roomType, (int) $data['nights'])['total'];
+                    $price = $this->billing->estimateMenginap($room->roomType, (int) $data['nights'], $room->id === $serviceRoomId ? $servicesTotal : 0)['total'];
                 }
 
                 return [$room->id => $price];
@@ -58,7 +62,9 @@ class GroupCheckinService
                     'received' => $transit ? $prices[$room->id] : $allocation,
                     'transit_package_id' => $data['packages'][$room->id] ?? $data['transit_package_id'] ?? null,
                 ]);
-                $result = $transit ? $this->transits->start($roomData, $user) : $this->checkins->walkIn($roomData, $user);
+                $result = $transit
+                    ? $this->transits->start($roomData, $user)
+                    : $this->checkins->walkIn($roomData, $user, $room->id === $serviceRoomId ? $serviceItems : []);
                 $result['stay']->update(['invoice_group' => $group]);
                 $first ??= $result['stay'];
                 $paid -= $allocation;
@@ -66,5 +72,27 @@ class GroupCheckinService
 
             return ['stay' => $first, 'change' => $change];
         });
+    }
+
+    /** Snapshot harga layanan dari katalog; satu pesanan dicatat pada kamar pertama. */
+    private function serviceItems(array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $catalog = Service::query()->active()->whereIn('id', array_column($items, 'service_id'))
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+        if ($catalog->count() !== count($items)) {
+            throw new BusinessException('Layanan tambahan tidak tersedia. Pilih kembali layanan yang aktif.');
+        }
+
+        return array_map(function (array $item) use ($catalog) {
+            $service = $catalog->get($item['service_id']);
+            $qty = (int) $item['qty'];
+
+            return ['service_id' => $service->id, 'qty' => $qty, 'price' => $service->price, 'subtotal' => $service->price * $qty];
+        }, $items);
     }
 }

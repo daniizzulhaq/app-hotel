@@ -15,12 +15,14 @@ class Guest extends Model
         'id_type',
         'id_number',
         'address',
+        'guest_count',
     ];
 
     protected function casts(): array
     {
         return [
             'id_type' => IdType::class,
+            'guest_count' => 'integer',
         ];
     }
 
@@ -38,6 +40,7 @@ class Guest extends Model
     {
         $query->when($term, fn (Builder $q) => $q->where(fn (Builder $q) => $q
             ->where('name', 'like', "%{$term}%")
-            ->orWhere('phone', 'like', "%{$term}%")));
+            ->orWhere('phone', 'like', "%{$term}%")
+            ->orWhere('id_number', 'like', "%{$term}%")));
     }
 }

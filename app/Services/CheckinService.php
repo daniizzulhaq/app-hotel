@@ -32,9 +32,9 @@ class CheckinService
      *
      * @return array{stay: Stay, change: int}
      */
-    public function walkIn(array $data, User $user): array
+    public function walkIn(array $data, User $user, array $serviceItems = []): array
     {
-        return DB::transaction(function () use ($data, $user) {
+        return DB::transaction(function () use ($data, $user, $serviceItems) {
             $room = Room::query()->with('roomType')->whereKey($data['room_id'])->lockForUpdate()->firstOrFail();
 
             if ($room->status !== RoomStatus::Tersedia) {
@@ -44,7 +44,8 @@ class CheckinService
             $nights = (int) $data['nights'];
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights);
 
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights);
+            $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
+            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, $servicesTotal);
             $paid = (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($paid, $estimate['total']);
 
@@ -68,7 +69,13 @@ class CheckinService
                 'created_by' => $user->id,
             ]);
 
-            $this->payments->record($paid, $method, $user, [CashCategory::Menginap->value => $paid], $stay, null,
+            $stay->services()->createMany($serviceItems);
+
+            $servicePaid = min($servicesTotal, max(0, $paid - ($estimate['total'] - $servicesTotal)));
+            $this->payments->record($paid, $method, $user, [
+                CashCategory::Menginap->value => $paid - $servicePaid,
+                CashCategory::Layanan->value => $servicePaid,
+            ], $stay, null,
                 "Bayar cekin {$stay->code} - Kamar {$room->number}");
 
             $room->update(['status' => RoomStatus::Terisi]);
@@ -168,7 +175,7 @@ class CheckinService
 
             $this->assertScheduleFree($room, $stay->checked_in_at, $planned, $stay->booking_id);
 
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights);
+            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, (int) $stay->services()->sum('subtotal'));
             $this->assertNotOverpaid($stay->down_payment, $estimate['total']);
 
             $stay->update([

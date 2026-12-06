@@ -25,7 +25,7 @@ class GuestController extends Controller
 
     public function create(): View
     {
-        return view('guests.form', ['guest' => new Guest()]);
+        return view('guests.form', ['guest' => new Guest]);
     }
 
     public function store(GuestRequest $request): RedirectResponse
@@ -85,12 +85,16 @@ class GuestController extends Controller
             ->search($term ?: null)
             ->latest('updated_at')
             ->limit(8)
-            ->get(['id', 'name', 'phone', 'id_type', 'id_number']);
+            ->get(['id', 'name', 'phone', 'id_type', 'id_number', 'address', 'guest_count']);
 
         return response()->json($guests->map(fn (Guest $g) => [
             'id' => $g->id,
             'name' => $g->name,
             'phone' => $g->phone,
+            'id_type' => $g->id_type?->value,
+            'id_number' => $g->id_number,
+            'address' => $g->address,
+            'guest_count' => $g->guest_count,
             'identity' => $g->id_type ? $g->id_type->value.' '.$g->id_number : null,
         ]));
     }

@@ -16,6 +16,7 @@
                 <div><dt class="text-xs text-slate-500">No. HP</dt><dd class="font-medium">{{ $guest->phone ?? '-' }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Identitas</dt><dd class="font-medium">{{ $guest->id_type ? $guest->id_type->value.' · '.$guest->id_number : '-' }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Alamat</dt><dd class="font-medium">{{ $guest->address ?? '-' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Jumlah tamu</dt><dd class="font-medium">{{ $guest->guest_count }} orang</dd></div>
             </dl>
             <div class="mt-5 grid grid-cols-2 gap-2">
                 <div class="rounded-xl bg-brand-50 p-3">

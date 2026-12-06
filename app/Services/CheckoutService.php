@@ -9,7 +9,9 @@ use App\Enums\RoomStatus;
 use App\Enums\StayStatus;
 use App\Enums\StayType;
 use App\Exceptions\BusinessException;
+use App\Models\CashTransaction;
 use App\Models\Cleaning;
+use App\Models\Payment;
 use App\Models\Room;
 use App\Models\Stay;
 use App\Models\User;
@@ -47,7 +49,12 @@ class CheckoutService
             $change = $this->payments->change($method, $due, isset($data['received']) ? (int) $data['received'] : null);
 
             // Pisahkan pemasukan: bagian layanan → "Layanan", sisanya → Menginap / Transit.
-            $layanan = min($bill['services_total'], $due);
+            $paidServices = (int) CashTransaction::query()
+                ->where('source_type', Payment::class)
+                ->whereIn('source_id', $stay->payments()->select('id'))
+                ->where('category', CashCategory::Layanan->value)
+                ->sum('amount');
+            $layanan = min(max(0, $bill['services_total'] - $paidServices), $due);
             $mainCategory = $stay->type === StayType::Transit ? CashCategory::Transit : CashCategory::Menginap;
 
             $this->payments->record($due, $method, $user, [

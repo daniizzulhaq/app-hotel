@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Enums\StayType;
+use App\Exceptions\BusinessException;
 use App\Models\HotelSetting;
 use App\Models\RoomType;
 use App\Models\Stay;
 use App\Models\TransitPackage;
-use App\Exceptions\BusinessException;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
@@ -37,11 +37,11 @@ class BillingCalculator
         return ['tax' => $tax, 'service_charge' => $service, 'total' => $base + $tax + $service];
     }
 
-    public function estimateMenginap(RoomType $type, int $nights): array
+    public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0): array
     {
         $roomPrice = $type->price_per_night * $nights;
 
-        return ['room_price' => $roomPrice] + $this->charges($roomPrice);
+        return ['room_price' => $roomPrice] + $this->charges($roomPrice + $servicesTotal);
     }
 
     /**

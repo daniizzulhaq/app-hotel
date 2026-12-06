@@ -131,7 +131,8 @@ class MultiRoomCheckinTest extends TestCase
         $this->get('/cekin?q=Amir')->assertOk()->assertSee('Pak Amir');
         $this->get('/cekin?date='.today()->subDay()->toDateString())->assertOk()->assertDontSee('Pak Amir');
         $this->get('/cekin?q=NoMatch')->assertOk()->assertDontSee('Pak Amir');
-        $this->get('/cekin/baru?guest='.$guest->id)->assertOk()->assertSee('Pak Amir')->assertSee('room_ids[]', false);
+        $this->get('/cekin/baru?guest='.$guest->id)->assertOk()->assertSee('Pak Amir')->assertDontSee('room_ids[]', false);
+        $this->get('/cekin/baru?guest='.$guest->id.'&step=rooms')->assertOk()->assertSee('room_ids[]', false);
         $this->get('/transit/baru')->assertOk()->assertSee('room_ids[]', false);
         $this->post('/cekout/'.Stay::query()->first()->id, ['payment_method' => 'qris']);
         $this->get('/cekin')->assertOk()->assertDontSee('Pak Amir');

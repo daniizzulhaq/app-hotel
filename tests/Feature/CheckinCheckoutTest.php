@@ -5,11 +5,15 @@ namespace Tests\Feature;
 use App\Enums\CleaningStatus;
 use App\Enums\RoomStatus;
 use App\Enums\StayStatus;
+use App\Models\Booking;
 use App\Models\CashTransaction;
 use App\Models\Cleaning;
+use App\Models\HotelSetting;
 use App\Models\Service;
 use App\Models\Stay;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Once;
 use Tests\Feature\Concerns\SeedsHotel;
 use Tests\TestCase;
 
@@ -40,7 +44,7 @@ class CheckinCheckoutTest extends TestCase
         $room = $this->room('201'); // Deluxe 450.000/malam
         $guest = $this->guest();
 
-        $this->actingAs($this->resepsionis)->get('/cekin/baru')->assertOk()->assertSee('201');
+        $this->actingAs($this->resepsionis)->get('/cekin/baru')->assertOk()->assertSee('Data tamu')->assertDontSee('room_ids[]', false);
 
         $this->actingAs($this->resepsionis)->post('/cekin', [
             'room_id' => $room->id, 'guest_id' => $guest->id, 'nights' => 2,
@@ -100,10 +104,10 @@ class CheckinCheckoutTest extends TestCase
         $this->actingAs($this->resepsionis)->post("/cekout/{$stay->id}", ['payment_method' => 'tunai'])->assertSessionHas('error');
     }
 
-    public function test_checkin_shows_hotel_hours_and_schedule_follows_checkout_time(): void
+    public function test_checkin_hides_hotel_hours_and_schedule_follows_checkout_time(): void
     {
         $this->actingAs($this->resepsionis)->get('/cekin/baru')
-            ->assertSee('mulai 14:00')->assertSee('maks. 12:00')->assertSee('Cekout paling lambat');
+            ->assertSee('Data tamu')->assertDontSee('mulai 14:00')->assertDontSee('maks. 12:00')->assertDontSee('Cekout paling lambat');
 
         // Datang pagi jam 09:00 (sebelum jam cekin), 3 malam → cekout 3 hari lagi jam 12:00.
         $this->travelTo(today()->setTime(9, 0));
@@ -117,8 +121,8 @@ class CheckinCheckoutTest extends TestCase
             ->assertSee('Cekout paling lambat')->assertSee('jam 12:00')->assertSee('Rp 25.000/jam');
 
         // Jam cekout diubah di Pengaturan → jadwal cekin berikutnya ikut.
-        \App\Models\HotelSetting::query()->update(['checkout_time' => '11:00:00']);
-        \Illuminate\Support\Once::flush();
+        HotelSetting::query()->update(['checkout_time' => '11:00:00']);
+        Once::flush();
         $this->actingAs($this->resepsionis)->post('/cekin', [
             'room_id' => $this->room('102')->id, 'guest_id' => $this->guest()->id, 'nights' => 1, 'payment_method' => 'tunai',
         ]);
@@ -179,7 +183,7 @@ class CheckinCheckoutTest extends TestCase
         $this->assertSame(1552500, $stay->total);
 
         // Booking tamu lain datang tgl cekout → late checkout lewat jam cekin (14:00) ditolak.
-        \App\Models\Booking::query()->create([
+        Booking::query()->create([
             'code' => 'BK-TEST-0001', 'guest_id' => $this->guest('Tamu Lain')->id, 'room_id' => $stay->room_id,
             'check_in_date' => today()->addDays(3), 'check_out_date' => today()->addDays(4),
             'down_payment' => 0, 'status' => 'pending', 'created_by' => $this->resepsionis->id,
@@ -220,10 +224,10 @@ class CheckinCheckoutTest extends TestCase
 
     public function test_operational_pages_render(): void
     {
-        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
 
         foreach (['/cekin', '/cekout', '/layanan-tamu', '/layanan-tamu?stay=1', '/tamu', '/tamu/create', '/tamu/1', '/booking',
-                     '/booking/create', '/booking/kalender', '/transit', '/transit/baru', '/riwayat', '/riwayat/1', '/cekout/1', '/info'] as $page) {
+            '/booking/create', '/booking/kalender', '/transit', '/transit/baru', '/riwayat', '/riwayat/1', '/cekout/1', '/info'] as $page) {
             $this->actingAs($this->resepsionis)->get($page)->assertOk();
         }
     }

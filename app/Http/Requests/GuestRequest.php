@@ -21,6 +21,7 @@ class GuestRequest extends FormRequest
             'id_type' => ['nullable', Rule::enum(IdType::class)],
             'id_number' => ['nullable', 'required_with:id_type', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
+            'guest_count' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ];
     }
 

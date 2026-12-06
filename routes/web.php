@@ -54,6 +54,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Cekin & cekout
         Route::get('/cekin', [CheckinController::class, 'index'])->name('checkins.index');
         Route::get('/cekin/baru', [CheckinController::class, 'create'])->name('checkins.create');
+        Route::post('/cekin/tamu', [CheckinController::class, 'saveGuest'])->name('checkins.guest');
         Route::post('/cekin', [CheckinController::class, 'store'])->name('checkins.store');
         Route::get('/cekout', [CheckoutController::class, 'index'])->name('checkouts.index');
         Route::get('/cekout/{stay}', [CheckoutController::class, 'show'])->name('checkouts.show');
