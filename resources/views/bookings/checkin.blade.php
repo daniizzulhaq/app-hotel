@@ -32,7 +32,11 @@
                 <div class="border-l border-slate-200 bg-amber-50/60 p-3">
                     <label for="checkout_time" class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Cekout paling lambat</label>
                     <p class="font-semibold">{{ tanggal($planned, 'l, j F Y') }}</p>
-                    <input id="checkout_time" type="time" name="checkout_time" x-model="checkoutTime" min="12:00" required class="form-input mt-1 text-lg font-bold">
+                    <input id="checkout_time" type="time" name="checkout_time" x-model="checkoutTime" min="12:00" required aria-describedby="checkout-time-hint" class="form-input mt-1 text-lg font-bold">
+                    <div id="checkout-time-hint" class="mt-2 space-y-1 text-xs" aria-live="polite">
+                        <p class="font-semibold text-brand-700" x-text="jamDenganPeriode(checkoutTime)"></p>
+                        <p class="text-slate-500">Format 24 jam. Pukul 6 sore = <strong>18.00</strong>.</p>
+                    </div>
                     <button type="button" x-show="checkoutTime !== defaultCheckout" x-cloak class="mt-1 text-xs font-semibold text-brand-600" @click="checkoutTime = defaultCheckout">Jam standar ({{ $hs->checkoutHour() }})</button>
                 </div>
                 <p class="col-span-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">Cekout standar 12.00. Perpanjangan {{ rupiah($hs->late_fee_per_hour) }}/jam/kamar, dibulatkan ke atas.</p>

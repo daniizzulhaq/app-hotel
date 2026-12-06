@@ -1,5 +1,13 @@
 import Alpine from 'alpinejs';
 
+window.jamDenganPeriode = (value) => {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value || '')) return 'Pilih jam cekout terlebih dahulu.';
+    const [hour, minute] = value.split(':').map(Number);
+    const period = hour === 0 ? 'malam' : hour < 5 ? 'dini hari' : hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 19 ? 'sore' : 'malam';
+    const clock = (hour % 12 || 12) + (minute ? '.' + String(minute).padStart(2, '0') : '');
+    return value.replace(':', '.') + ' = ' + clock + ' ' + period + '.';
+};
+
 const guestState = (initial, searchUrl) => ({
     form: { ...initial },
     q: '', results: [], loading: false, searched: false, searchError: '', searchVersion: 0,

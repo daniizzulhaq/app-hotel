@@ -41,6 +41,10 @@
                             <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" x-model="checkoutAt" :value="$stay->planned_checkout_at->format('H:i')" min="12:00" required
                                 hint="Standar 12.00. Biaya undur cekout bisa diisi sendiri di bawah." />
                         </div>
+                        <div class="space-y-1 text-xs" aria-live="polite">
+                            <p class="font-semibold text-brand-700" x-text="jamDenganPeriode(checkoutAt)"></p>
+                            <p class="text-slate-500">Format 24 jam. Untuk pukul 6 sore, isi <strong>18.00</strong>.</p>
+                        </div>
                         <x-field label="Biaya undur cekout per kamar (opsional)" name="checkout_extension_fee" type="number" :value="$stay->checkout_extension_hours > 0 ? $stay->checkout_extension_fee : null" x-bind:disabled="checkoutAt === '12:00'" min="0" step="1" placeholder="Isi biaya, 0 untuk gratis" hint="Kosongkan untuk memakai tarif per jam. Jika jam tetap sama, biaya sebelumnya tetap dipakai." />
                         <div class="flex justify-end gap-2">
                             <button type="button" class="btn-secondary" @click="open = false">Batal</button>

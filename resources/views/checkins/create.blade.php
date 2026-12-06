@@ -142,7 +142,12 @@
                         <p class="text-xs text-slate-500">Biaya dapat diisi sendiri sesuai kesepakatan dengan tamu.</p>
                         <div x-show="extensionEnabled" class="mt-3 space-y-2">
                             <label for="checkout_time" class="text-sm font-semibold">Cekout sampai pukul</label>
-                            <input id="checkout_time" type="time" x-model="checkoutTime" min="12:01" max="23:59" :required="extensionEnabled" :disabled="!extensionEnabled" class="form-input">
+                            <input id="checkout_time" type="time" x-model="checkoutTime" min="12:01" max="23:59" :required="extensionEnabled" :disabled="!extensionEnabled" aria-describedby="checkout-time-hint" class="form-input">
+                            <div id="checkout-time-hint" class="space-y-1 text-xs" aria-live="polite">
+                                <p class="font-semibold text-brand-700" x-text="jamDenganPeriode(checkoutTime)"></p>
+                                <p class="text-slate-500">Format 24 jam. Untuk pukul 6 sore, isi <strong>18.00</strong>.</p>
+                                <p x-show="checkoutTime && checkoutTime < '12:00'" class="text-rose-600">Jam undur cekout harus setelah 12.00 siang.</p>
+                            </div>
                             <label for="checkout_extension_fee" class="block text-sm font-semibold">Biaya undur cekout per kamar (Rp)</label>
                             <input id="checkout_extension_fee" type="number" x-model="customExtensionFee" min="0" max="1000000000" step="1" :disabled="!extensionEnabled" :required="extensionEnabled && extensionRate <= 0" :placeholder="extensionRate > 0 ? 'Otomatis ' + rupiah(extensionHours * extensionRate) : 'Isi biaya, 0 untuk gratis'" class="form-input">
                             <p class="text-xs text-slate-500">Isi 0 untuk gratis. <span x-show="extensionRate > 0">Jika kosong, dihitung <span x-text="rupiah(extensionRate)"></span>/jam/kamar.</span></p>
