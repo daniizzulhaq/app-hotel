@@ -109,6 +109,9 @@
                         <a href="{{ route('bookings.index', ['date' => today()->toDateString()]) }}" class="btn-secondary mt-3">Lihat booking hari ini</a>
                     @elseif ($room->status === \App\Enums\RoomStatus::Dibersihkan)
                         <p class="mt-2">Menunggu housekeeping selesai membersihkan.</p>
+                        <div class="mx-auto mt-4 max-w-xs">
+                            <x-room-clean-action :room="$room" />
+                        </div>
                     @endif
                 </div>
             @endif

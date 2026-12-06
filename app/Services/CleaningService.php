@@ -36,6 +36,7 @@ class CleaningService
     public function finish(Cleaning $cleaning, User $user): Cleaning
     {
         return DB::transaction(function () use ($cleaning, $user) {
+            $room = Room::query()->whereKey($cleaning->room_id)->lockForUpdate()->firstOrFail();
             $cleaning = Cleaning::query()->whereKey($cleaning->id)->lockForUpdate()->firstOrFail();
 
             if ($cleaning->status !== CleaningStatus::Proses) {
@@ -51,14 +52,51 @@ class CleaningService
                 'status' => CleaningStatus::Selesai,
             ]);
 
-            $room = Room::query()->whereKey($cleaning->room_id)->lockForUpdate()->firstOrFail();
-
             if ($room->status === RoomStatus::Dibersihkan) {
                 $room->update(['status' => RoomStatus::Tersedia]);
                 $this->bookings->syncRoom($room);
             }
 
             return $cleaning;
+        });
+    }
+
+    public function markRoomClean(Room $room, User $user): Room
+    {
+        return DB::transaction(function () use ($room, $user) {
+            $room = Room::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+
+            if ($room->status !== RoomStatus::Dibersihkan || $room->activeStay()->exists()) {
+                throw new BusinessException('Hanya kamar kosong berstatus Dibersihkan yang bisa ditandai sudah dibersihkan.');
+            }
+
+            $cleanings = $room->cleanings()
+                ->whereIn('status', [CleaningStatus::Menunggu->value, CleaningStatus::Proses->value])
+                ->lockForUpdate()->get();
+            $finishedAt = now();
+
+            if ($cleanings->isEmpty()) {
+                $room->cleanings()->create([
+                    'user_id' => $user->id,
+                    'started_at' => $finishedAt,
+                    'finished_at' => $finishedAt,
+                    'status' => CleaningStatus::Selesai,
+                ]);
+            } else {
+                foreach ($cleanings as $cleaning) {
+                    $cleaning->update([
+                        'user_id' => $cleaning->user_id ?? $user->id,
+                        'started_at' => $cleaning->started_at ?? $finishedAt,
+                        'finished_at' => $finishedAt,
+                        'status' => CleaningStatus::Selesai,
+                    ]);
+                }
+            }
+
+            $room->update(['status' => RoomStatus::Tersedia]);
+            $this->bookings->syncRoom($room);
+
+            return $room;
         });
     }
 }

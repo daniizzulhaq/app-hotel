@@ -26,44 +26,33 @@
             @if ($q || $date)<a href="{{ route('checkins.index') }}" class="link text-xs sm:col-span-3">Tampilkan semua tamu aktif</a>@endif
         </form>
 
-        <div class="grid gap-4 md:grid-cols-2">
-            @forelse ($stays as $stay)
-                @php $bill = $billing->forStay($stay); @endphp
-                <article class="min-w-0 overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 bg-brand-500 px-4 py-3 text-white">
-                        <h2 class="text-lg font-bold">Kamar {{ $stay->room->number }}</h2>
-                        <span class="break-all font-mono text-xs">{{ $stay->code }}</span>
-                    </div>
-                    <div class="space-y-3 p-4">
-                        <div class="flex items-start gap-3">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600"><x-icon name="user" /></span>
-                            <div class="min-w-0">
-                                <a href="{{ route('guests.show', $stay->guest_id) }}" class="break-words text-base font-bold text-slate-900">{{ $stay->guest->name }}</a>
-                                <p class="mt-0.5 text-sm text-slate-500">{{ $stay->room->roomType->name }} · {{ $stay->duration }} {{ $stay->type->unit() }}</p>
-                            </div>
-                            <span class="ml-auto shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold {{ $stay->isTransit() ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700' }}">{{ $stay->isTransit() ? 'Transit' : 'Full Day' }}</span>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                            <span class="font-bold tabular-nums {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ rupiah($bill['total']) }}</span>
-                            <span class="rounded-lg px-2 py-1 text-xs font-semibold {{ $bill['due'] > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $bill['due'] > 0 ? 'Belum lunas · sisa '.rupiah($bill['due']) : 'Lunas' }}</span>
-                        </div>
-                        <dl class="grid grid-cols-2 gap-3 rounded-xl border border-brand-100 bg-brand-50/50 p-3 text-xs">
-                            <div class="min-w-0"><dt class="text-slate-500">Cekin</dt><dd class="mt-1 font-semibold text-slate-800">{{ tanggal($stay->checked_in_at, 'd-m-Y') }}<span class="mt-0.5 block text-slate-500">{{ $stay->checked_in_at->format('H:i') }}</span></dd></div>
-                            <div class="min-w-0"><dt class="text-slate-500">Jadwal cekout</dt><dd class="mt-1 font-semibold text-slate-800">{{ tanggal($stay->planned_checkout_at, 'd-m-Y') }}<span class="mt-0.5 block text-slate-500">{{ $stay->planned_checkout_at->format('H:i') }}</span></dd></div>
-                        </dl>
-                        <div class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
-                            <a href="{{ route('stays.invoice', $stay) }}" class="btn-secondary px-2"><x-icon name="document-text" class="h-4 w-4" /> Invoice{{ $stay->invoice_group ? ' gabungan' : '' }}</a>
-                            <a href="{{ route('checkouts.show', $stay) }}" class="btn-primary px-2"><x-icon name="arrow-out" class="h-4 w-4" /> Cekout</a>
-                        </div>
-                    </div>
-                </article>
-            @empty
-                <div class="card px-5 py-12 text-center md:col-span-2">
+        @php
+            $bills = $stays->getCollection()->mapWithKeys(fn ($stay) => [$stay->id => $billing->forStay($stay)]);
+            [$paidStays, $unpaidStays] = $stays->getCollection()->partition(fn ($stay) => $bills[$stay->id]['due'] === 0);
+        @endphp
+        <div class="grid grid-cols-2 items-start gap-2 sm:gap-4">
+            @foreach (['paid' => $paidStays, 'unpaid' => $unpaidStays] as $status => $columnStays)
+                <section class="min-w-0 space-y-3" aria-labelledby="{{ $status }}-heading" data-payment-status="{{ $status }}">
+                    <h2 id="{{ $status }}-heading" @class([
+                        'rounded-xl border px-3 py-3 text-sm font-bold sm:text-base',
+                        'border-emerald-200 bg-emerald-100 text-emerald-800' => $status === 'paid',
+                        'border-rose-200 bg-rose-100 text-rose-800' => $status === 'unpaid',
+                    ])>{{ $status === 'paid' ? 'Lunas' : 'Belum lunas' }}</h2>
+                    @foreach ($columnStays as $stay)
+                        @include('checkins._stay-card', ['bill' => $bills[$stay->id]])
+                    @endforeach
+                    @if ($columnStays->isEmpty() && $stays->isNotEmpty())
+                        <p class="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500 sm:text-sm">{{ $status === 'paid' ? 'Tidak ada tamu lunas di halaman ini.' : 'Tidak ada tamu belum lunas di halaman ini.' }}</p>
+                    @endif
+                </section>
+            @endforeach
+            @if ($stays->isEmpty())
+                <div class="card col-span-2 px-5 py-12 text-center">
                     <x-icon name="arrow-in" class="mx-auto mb-3 h-10 w-10 text-brand-300" />
                     <h2 class="font-bold text-slate-800">{{ $q || $date ? 'Tamu tidak ditemukan' : 'Belum ada tamu cekin' }}</h2>
                     <p class="mt-2 text-sm text-slate-500">{{ $q || $date ? 'Coba ubah pencarian atau tanggal cekin.' : 'Tambahkan tamu melalui Full Day atau Transit.' }}</p>
                 </div>
-            @endforelse
+            @endif
         </div>
         {{ $stays->links() }}
     </div>

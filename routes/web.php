@@ -45,6 +45,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
         Route::get('/status-kamar', [RoomBoardController::class, 'index'])->name('board.index');
         Route::get('/status-kamar/{room}', [RoomBoardController::class, 'show'])->name('board.show');
+        Route::patch('/status-kamar/{room}/bersih', [RoomBoardController::class, 'markClean'])->name('board.clean');
 
         // Buku tamu
         Route::get('/tamu/cari', [GuestController::class, 'search'])->name('guests.search');

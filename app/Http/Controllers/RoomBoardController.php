@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\RoomStatus;
 use App\Models\HotelSetting;
 use App\Models\Room;
+use App\Services\CleaningService;
 use App\Services\DashboardService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -49,5 +51,13 @@ class RoomBoardController extends Controller
             'recentStays' => $recentStays,
             'warnMinutes' => HotelSetting::current()->transit_warning_minutes,
         ]);
+    }
+
+    public function markClean(Request $request, Room $room, CleaningService $cleaning): RedirectResponse
+    {
+        $room = $cleaning->markRoomClean($room, $request->user());
+
+        return redirect()->route('board.index', ['status' => $room->status->value])
+            ->with('success', "Kamar {$room->number} sudah dibersihkan. Status kamar: {$room->status->label()}.");
     }
 }
