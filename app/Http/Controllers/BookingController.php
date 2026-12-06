@@ -7,7 +7,9 @@ use App\Enums\PaymentMethod;
 use App\Enums\StayStatus;
 use App\Http\Controllers\Concerns\BuildsRoomOptions;
 use App\Http\Requests\BookingCheckinRequest;
+use App\Http\Requests\BookingPaymentRequest;
 use App\Http\Requests\BookingRequest;
+use App\Http\Requests\BookingScheduleRequest;
 use App\Models\Booking;
 use App\Models\Room;
 use App\Models\Stay;
@@ -26,12 +28,12 @@ class BookingController extends Controller
 
     public function __construct(private readonly BookingService $bookings) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, BillingCalculator $billing): View
     {
         $status = $request->query('status', 'pending') === 'semua' ? null : ($request->enum('status', BookingStatus::class) ?? BookingStatus::Pending);
 
         $bookings = Booking::query()
-            ->with(['guest:id,name,phone', 'room:id,number,room_type_id', 'room.roomType:id,name'])
+            ->with(['guest:id,name,phone', 'room:id,number,room_type_id', 'room.roomType:id,name,price_per_night'])
             ->when($status, fn ($q) => $q->where('status', $status->value))
             ->when($request->query('date'), fn ($q, $date) => $q->whereDate('check_in_date', '<=', $date)->whereDate('check_out_date', '>', $date))
             ->when($request->query('q'), fn ($q, $term) => $q->where(fn ($q) => $q
@@ -42,7 +44,7 @@ class BookingController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('bookings.index', ['bookings' => $bookings, 'status' => $status]);
+        return view('bookings.index', ['bookings' => $bookings, 'status' => $status, 'billing' => $billing]);
     }
 
     /** Kalender sederhana: baris = kamar, kolom = 14 hari. */
@@ -127,7 +129,10 @@ class BookingController extends Controller
     {
         $booking = $this->bookings->create($request->validated(), $request->user());
 
-        return redirect()->route('bookings.index')->with('success', "Booking {$booking->code} untuk {$booking->guest->name} berhasil dibuat.");
+        $change = $request->input('payment_method') === PaymentMethod::Tunai->value && $booking->down_payment > 0
+            ? max(0, $request->integer('received') - $booking->down_payment) : 0;
+
+        return redirect()->route('bookings.index')->with('success', "Booking {$booking->code} untuk {$booking->guest->name} berhasil dibuat.".($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
     }
 
     public function edit(Booking $booking): View|RedirectResponse
@@ -165,6 +170,36 @@ class BookingController extends Controller
         $note = $booking->down_payment > 0 ? ' DP '.rupiah($booking->down_payment).' tetap tercatat sebagai pemasukan.' : '';
 
         return back()->with('success', "Booking {$booking->code} dibatalkan.{$note}");
+    }
+
+    public function updateSchedule(BookingScheduleRequest $request, Booking $booking): RedirectResponse
+    {
+        $this->bookings->update($booking, $request->validated());
+
+        return back()->with('success', "Tanggal cekin dan cekout booking {$booking->code} berhasil diubah.");
+    }
+
+    public function payment(Booking $booking, BillingCalculator $billing): View|RedirectResponse
+    {
+        if ($booking->status !== BookingStatus::Pending) {
+            return redirect()->route('bookings.index')->with('error', 'Booking ini sudah diproses atau dibatalkan.');
+        }
+
+        $booking->load(['guest', 'room.roomType', 'payments.receiver:id,name']);
+
+        return view('bookings.payment', [
+            'booking' => $booking,
+            'bill' => $billing->forBooking($booking),
+            'methods' => PaymentMethod::options(),
+        ]);
+    }
+
+    public function pay(BookingPaymentRequest $request, Booking $booking): RedirectResponse
+    {
+        ['change' => $change] = $this->bookings->pay($booking, $request->validated(), $request->user());
+
+        return redirect()->route('bookings.payment', $booking)
+            ->with('success', 'Pembayaran booking berhasil disimpan.'.($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
     }
 
     public function checkinForm(Booking $booking, BillingCalculator $billing): View|RedirectResponse

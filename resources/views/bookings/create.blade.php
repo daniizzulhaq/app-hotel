@@ -73,11 +73,12 @@
                     </section>
                     <section class="card space-y-4 p-5">
                         <div class="flex justify-between text-sm"><span class="text-slate-500">Estimasi harga kamar</span><span class="font-bold tabular-nums" x-text="rupiah(price)"></span></div>
-                        <x-field label="DP (opsional)" name="down_payment" type="number" min="0" step="1000" prefix="Rp" inputmode="numeric" x-model="dp" placeholder="0" />
+                        <x-field label="DP / pembayaran awal (opsional)" name="down_payment" type="number" min="0" step="1" prefix="Rp" inputmode="numeric" x-model="dp" x-bind:max="price" placeholder="0" hint="Bayar DP dulu, lalu lanjutkan lewat tombol Bayar sisa di daftar booking." />
+                        <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Sisa pembayaran</span><span class="font-bold tabular-nums text-rose-600" x-text="rupiah(Math.max(0, price - dpAmount))"></span></div>
                         <div x-show="dpAmount > 0" x-cloak>
-                            <x-payment-fields :methods="$methods" amount="dpAmount" label="Metode bayar DP" />
+                            <x-payment-fields :methods="$methods" amount="dpAmount" label="Metode bayar DP" :step="1" />
                         </div>
-                        <button type="submit" class="btn-primary w-full" :disabled="!roomId">Simpan Booking</button>
+                        <button type="submit" class="btn-primary w-full" :disabled="!roomId || dpAmount > price">Simpan Booking</button>
                     </section>
                 </aside>
             </form>

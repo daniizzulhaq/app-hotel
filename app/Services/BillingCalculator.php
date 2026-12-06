@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\StayType;
 use App\Exceptions\BusinessException;
+use App\Models\Booking;
 use App\Models\HotelSetting;
 use App\Models\RoomType;
 use App\Models\Stay;
@@ -31,6 +32,17 @@ class BillingCalculator
     public function charges(int $base): array
     {
         return ['tax' => 0, 'service_charge' => 0, 'total' => $base];
+    }
+
+    public function forBooking(Booking $booking): array
+    {
+        $booking->loadMissing('room.roomType');
+        $estimate = $this->estimateMenginap($booking->room->roomType, $booking->nights());
+
+        return $estimate + [
+            'paid' => $booking->down_payment,
+            'due' => max(0, $estimate['total'] - $booking->down_payment),
+        ];
     }
 
     public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0, string $checkoutTime = '12:00', int $discount = 0, ?int $nightlyRate = null, ?int $extensionFee = null): array

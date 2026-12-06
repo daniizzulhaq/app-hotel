@@ -20,7 +20,10 @@ use Illuminate\Support\Facades\DB;
 
 class BookingService
 {
-    public function __construct(private readonly PaymentService $payments) {}
+    public function __construct(
+        private readonly PaymentService $payments,
+        private readonly BillingCalculator $billing,
+    ) {}
 
     /**
      * Kamar yang bisa dibooking untuk rentang [from, to): tidak perbaikan,
@@ -108,7 +111,13 @@ class BookingService
                 'created_by' => $user->id,
             ]);
 
+            $booking->setRelation('room', $room);
+            if ($dp > $this->billing->forBooking($booking)['total']) {
+                throw new BusinessException('DP tidak boleh melebihi total tagihan booking.');
+            }
+
             if ($dp > 0) {
+                $this->payments->change(PaymentMethod::from($data['payment_method']), $dp, isset($data['received']) ? (int) $data['received'] : null);
                 $this->payments->record(
                     $dp, PaymentMethod::from($data['payment_method']), $user,
                     [CashCategory::DpBooking->value => $dp], null, $booking,
@@ -131,6 +140,8 @@ class BookingService
                 throw new BusinessException('Hanya booking berstatus menunggu yang bisa diubah.');
             }
 
+            $data += $booking->only(['guest_id', 'room_id', 'notes']);
+
             $oldRoomId = $booking->room_id;
             $rooms = Room::query()->whereIn('id', array_unique([$oldRoomId, (int) $data['room_id']]))->lockForUpdate()->get()->keyBy('id');
             $room = $rooms[(int) $data['room_id']];
@@ -145,9 +156,41 @@ class BookingService
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            // Reload the selected room if the booking was moved to another room.
+            $booking->setRelation('room', $room);
+            if ($booking->down_payment > $this->billing->forBooking($booking)['total']) {
+                throw new BusinessException('Total booking baru kurang dari pembayaran yang sudah diterima. Periksa tanggal atau pilihan kamar.');
+            }
+
             $rooms->each(fn (Room $r) => $this->syncRoom($r));
 
             return $booking;
+        });
+    }
+
+    public function pay(Booking $booking, array $data, User $user): array
+    {
+        return DB::transaction(function () use ($booking, $data, $user) {
+            $booking = Booking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== BookingStatus::Pending) {
+                throw new BusinessException('Pembayaran booking hanya bisa dilakukan sebelum tamu cekin dan selama booking belum dibatalkan.');
+            }
+
+            $bill = $this->billing->forBooking($booking);
+            $amount = (int) $data['payment_amount'];
+            if ($amount <= 0 || $amount > $bill['due']) {
+                throw new BusinessException('Jumlah bayar harus lebih dari nol dan tidak boleh melebihi sisa tagihan '.rupiah($bill['due']).'.');
+            }
+
+            $method = PaymentMethod::from($data['payment_method']);
+            $change = $this->payments->change($method, $amount, isset($data['received']) ? (int) $data['received'] : null);
+
+            $this->payments->record($amount, $method, $user, [CashCategory::DpBooking->value => $amount], null, $booking,
+                "Pembayaran booking {$booking->code} - Kamar {$booking->room->number}");
+            $booking->increment('down_payment', $amount);
+
+            return ['booking' => $booking, 'change' => $change];
         });
     }
 

@@ -20,6 +20,7 @@
             @php
                 $pending = $booking->status === \App\Enums\BookingStatus::Pending;
                 $canCheckin = $pending && ! $booking->check_in_date->isFuture() && $booking->check_out_date->isFuture();
+                $bill = $pending ? $billing->forBooking($booking) : null;
             @endphp
             <div class="card flex flex-col gap-4 p-4 md:flex-row md:items-center">
                 <div class="flex items-center gap-4 md:w-56">
@@ -32,12 +33,42 @@
                         <p class="font-mono text-xs text-slate-500">{{ $booking->code }}</p>
                     </div>
                 </div>
-                <div class="flex-1 text-sm">
+                <div class="min-w-0 flex-1 text-sm">
                     <p class="font-medium text-slate-800">{{ tanggal($booking->check_in_date, 'D, j M') }} <span class="text-slate-500">{{ $hs->checkinHour() }}</span>
                         → {{ tanggal($booking->check_out_date, 'D, j M Y') }} <span class="text-slate-500">{{ $hs->checkoutHour() }}</span>
                         <span class="text-slate-500">({{ $booking->nights() }} malam)</span></p>
-                    <p class="text-slate-500">DP {{ rupiah($booking->down_payment) }} · {{ $booking->guest->phone ?? 'tanpa no. HP' }}
+                    <p class="text-slate-500">Dibayar {{ rupiah($booking->down_payment) }} · {{ $booking->guest->phone ?? 'tanpa no. HP' }}
                         @if ($booking->notes) · <span class="italic">{{ \Illuminate\Support\Str::limit($booking->notes, 50) }}</span>@endif</p>
+                    @if ($pending)
+                        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                            <span class="text-slate-500">Total {{ rupiah($bill['total']) }}</span>
+                            <span class="font-semibold {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ $bill['due'] > 0 ? 'Sisa '.rupiah($bill['due']) : 'Lunas' }}</span>
+                        </div>
+                        @php $editingSchedule = (int) old('schedule_booking_id') === $booking->id; @endphp
+                        <details class="mt-3 rounded-xl border border-slate-200 p-3" @if ($editingSchedule) open @endif>
+                            <summary class="min-h-touch cursor-pointer content-center font-semibold text-brand-700">Ubah tanggal</summary>
+                            <form method="POST" action="{{ route('bookings.schedule', $booking) }}" class="mt-3 space-y-3" aria-label="Ubah tanggal {{ $booking->code }}">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="schedule_booking_id" value="{{ $booking->id }}">
+                                <div class="grid min-w-0 gap-3 sm:grid-cols-2">
+                                    <div class="min-w-0">
+                                        <label for="booking-ci-{{ $booking->id }}" class="mb-1 block text-xs font-semibold text-slate-600">Tanggal cekin</label>
+                                        <input id="booking-ci-{{ $booking->id }}" name="check_in_date" type="date" value="{{ $editingSchedule ? old('check_in_date') : $booking->check_in_date->toDateString() }}" class="form-input min-w-0" required>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <label for="booking-co-{{ $booking->id }}" class="mb-1 block text-xs font-semibold text-slate-600">Tanggal cekout</label>
+                                        <input id="booking-co-{{ $booking->id }}" name="check_out_date" type="date" value="{{ $editingSchedule ? old('check_out_date') : $booking->check_out_date->toDateString() }}" class="form-input min-w-0" required>
+                                    </div>
+                                </div>
+                                @if ($editingSchedule)
+                                    <x-input-error :messages="$errors->bookingSchedule->all()" />
+                                @endif
+                                <p class="text-xs text-slate-500">Tanggal bisa diubah sesuai jadwal tamu. Ketersediaan kamar diperiksa saat disimpan.</p>
+                                <button type="submit" class="btn-primary w-full">Simpan tanggal</button>
+                            </form>
+                        </details>
+                    @endif
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="rounded-md px-2 py-0.5 text-xs font-semibold {{ $booking->status->badgeClasses() }}">{{ $booking->status->label() }}</span>
@@ -45,6 +76,7 @@
                         <x-badge tone="amber">Datang hari ini</x-badge>
                     @endif
                     @if ($pending)
+                        <a href="{{ route('bookings.payment', $booking) }}" class="btn-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100">{{ $bill['due'] > 0 ? 'Bayar sisa' : 'Pembayaran' }}</a>
                         <a href="{{ route('bookings.edit', $booking) }}" class="btn-sm bg-slate-100 text-slate-700 hover:bg-slate-200">Ubah</a>
                         <x-confirm-form :action="route('bookings.cancel', $booking)" method="PATCH" :title="'Batalkan booking '.$booking->code.'?'"
                             :message="'Kamar '.$booking->room->number.' kembali tersedia.'.($booking->down_payment > 0 ? ' DP '.rupiah($booking->down_payment).' tetap tercatat sebagai pemasukan (hangus).' : '')"

@@ -30,6 +30,7 @@ class BookingRequest extends FormRequest
         if ($creating) {
             $rules['down_payment'] = ['nullable', 'integer', 'min:0', 'max:1000000000'];
             $rules['payment_method'] = [Rule::requiredIf(fn () => (int) $this->input('down_payment') > 0), 'nullable', Rule::enum(PaymentMethod::class)];
+            $rules['received'] = ['nullable', 'integer', 'min:0', 'max:1000000000'];
         }
 
         return $rules;
@@ -37,7 +38,7 @@ class BookingRequest extends FormRequest
 
     public function attributes(): array
     {
-        return $this->paymentAttributes() + ['guest_id' => 'tamu', 'room_id' => 'kamar'];
+        return $this->paymentAttributes() + ['guest_id' => 'tamu', 'room_id' => 'kamar', 'down_payment' => 'DP'];
     }
 
     public function messages(): array

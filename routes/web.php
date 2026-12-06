@@ -75,6 +75,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Booking
         Route::get('/booking/kalender', [BookingController::class, 'calendar'])->name('bookings.calendar');
         Route::patch('/booking/{booking}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
+        Route::patch('/booking/{booking}/jadwal', [BookingController::class, 'updateSchedule'])->name('bookings.schedule');
+        Route::get('/booking/{booking}/pembayaran', [BookingController::class, 'payment'])->name('bookings.payment');
+        Route::post('/booking/{booking}/pembayaran', [BookingController::class, 'pay'])->name('bookings.pay');
         Route::get('/booking/{booking}/cekin', [BookingController::class, 'checkinForm'])->name('bookings.checkin');
         Route::post('/booking/{booking}/cekin', [BookingController::class, 'checkin'])->name('bookings.checkin.store');
         Route::resource('booking', BookingController::class)->except(['show', 'destroy'])
