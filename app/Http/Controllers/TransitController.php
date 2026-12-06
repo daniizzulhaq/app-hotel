@@ -39,8 +39,6 @@ class TransitController extends Controller
             'stays' => $stays,
             'warnMinutes' => $setting->transit_warning_minutes,
             'methods' => PaymentMethod::options(),
-            'taxPercent' => $setting->tax_percent,
-            'servicePercent' => $setting->service_percent,
         ]);
     }
 

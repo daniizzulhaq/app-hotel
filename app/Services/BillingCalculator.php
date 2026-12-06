@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * Semua perhitungan tagihan ada di sini (tanpa menyimpan ke database).
  *
  * Aturan:
- * - Menginap: kamar + layanan + perpanjangan cekout + denda, lalu pajak & service,
- *   kemudian dikurangi diskon. Perpanjangan yang sudah dibayar tidak ditagih ulang.
+ * - Menginap: kamar + layanan + perpanjangan cekout + denda, kemudian dikurangi diskon.
+ *   Perpanjangan yang sudah dibayar tidak ditagih ulang.
  * - Transit: harga paket/jam sudah final (tanpa pajak & service). Lewat waktu dikenai
  *   jam tambahan = ceil(menit lewat ÷ 60) × harga jam tambahan tipe kamar.
  */
@@ -27,20 +27,16 @@ class BillingCalculator
         return HotelSetting::current();
     }
 
-    /** Pajak + service dari sebuah dasar pengenaan. */
+    /** Total tanpa biaya pajak atau service. Field nol dipertahankan untuk kompatibilitas data. */
     public function charges(int $base): array
     {
-        $settings = $this->settings();
-        $tax = (int) round($base * $settings->tax_percent / 100);
-        $service = (int) round($base * $settings->service_percent / 100);
-
-        return ['tax' => $tax, 'service_charge' => $service, 'total' => $base + $tax + $service];
+        return ['tax' => 0, 'service_charge' => 0, 'total' => $base];
     }
 
-    public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0, string $checkoutTime = '12:00', int $discount = 0): array
+    public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0, string $checkoutTime = '12:00', int $discount = 0, ?int $nightlyRate = null, ?int $extensionFee = null): array
     {
-        $roomPrice = $type->price_per_night * $nights;
-        $extension = $this->checkoutExtension($checkoutTime);
+        $roomPrice = ($nightlyRate ?? $type->price_per_night) * $nights;
+        $extension = $this->checkoutExtension($checkoutTime, $extensionFee);
         $charges = $this->charges($roomPrice + $servicesTotal + $extension['checkout_extension_fee']);
 
         if ($discount < 0 || $discount > $charges['total']) {
@@ -51,7 +47,7 @@ class BillingCalculator
             + $extension + array_replace($charges, ['total' => $charges['total'] - $discount]);
     }
 
-    public function checkoutExtension(string $time): array
+    public function checkoutExtension(string $time, ?int $fee = null): array
     {
         [$hour, $minute] = array_map('intval', explode(':', $time));
         $minutes = $hour * 60 + $minute - 12 * 60;
@@ -60,6 +56,13 @@ class BillingCalculator
         }
 
         $hours = (int) ceil($minutes / 60);
+        if ($fee !== null) {
+            if ($fee < 0 || ($hours === 0 && $fee > 0)) {
+                throw new BusinessException('Biaya undur cekout hanya boleh diisi untuk jadwal setelah pukul 12.00.');
+            }
+
+            return ['checkout_extension_hours' => $hours, 'checkout_extension_fee' => $hours > 0 ? $fee : 0];
+        }
         $rate = $this->settings()->late_fee_per_hour;
         if ($hours > 0 && $rate <= 0) {
             throw new BusinessException('Atur tarif perpanjangan cekout di Pengaturan sebelum mengundur jam cekout.');
@@ -68,7 +71,7 @@ class BillingCalculator
         return ['checkout_extension_hours' => $hours, 'checkout_extension_fee' => $hours * $rate];
     }
 
-    /** Diskon dari total setelah pajak dan service; disimpan sebagai nominal tetap. */
+    /** Diskon dari total tagihan; disimpan sebagai nominal tetap. */
     public function discount(int $gross, ?string $type, float $value): int
     {
         if ($value < 0 || ($type === 'persen' && $value > 100)) {

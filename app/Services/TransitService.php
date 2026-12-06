@@ -123,6 +123,7 @@ class TransitService
 
             $stay->update([
                 'type' => StayType::Menginap,
+                'nightly_rate' => $room->roomType->price_per_night,
                 'transit_package_id' => null,
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,

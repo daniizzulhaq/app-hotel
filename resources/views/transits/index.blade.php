@@ -15,7 +15,7 @@
                 $type = $stay->room->roomType;
                 $paid = $stay->down_payment;
                 $estimateNight = $type->price_per_night;
-                $estimateTotal = $estimateNight + (int) round($estimateNight * $taxPercent / 100) + (int) round($estimateNight * $servicePercent / 100);
+                $estimateTotal = $estimateNight;
             @endphp
             <div class="card overflow-hidden"
                  x-data="countdown('{{ $stay->planned_checkout_at->toIso8601String() }}', {{ (int) $warnMinutes }})">
@@ -100,7 +100,7 @@
                                         <input type="number" name="nights" min="1" max="60" x-model.number="nights" class="form-input" required>
                                     </div>
                                     <dl class="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
-                                        <div class="flex justify-between"><dt>Estimasi total (+pajak & service)</dt><dd class="font-semibold tabular-nums" x-text="rupiah(total1 * nights)"></dd></div>
+                                        <div class="flex justify-between"><dt>Estimasi total</dt><dd class="font-semibold tabular-nums" x-text="rupiah(total1 * nights)"></dd></div>
                                         <div class="flex justify-between text-emerald-700"><dt>DP dari transit</dt><dd class="tabular-nums">− {{ rupiah($paid) }}</dd></div>
                                         <div class="flex justify-between font-bold"><dt>Sisa saat cekout</dt><dd class="tabular-nums" x-text="rupiah(Math.max(0, total1 * nights - paid))"></dd></div>
                                     </dl>

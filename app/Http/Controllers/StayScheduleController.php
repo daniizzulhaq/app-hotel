@@ -13,7 +13,10 @@ class StayScheduleController extends Controller
     public function update(StayScheduleRequest $request, Stay $stay, CheckinService $checkins): RedirectResponse
     {
         $before = $stay->planned_checkout_at;
-        $stay = $checkins->reschedule($stay, $request->validated('checkout_date'), $request->validated('checkout_time'));
+        $stay = $checkins->reschedule(
+            $stay, $request->validated('checkout_date'), $request->validated('checkout_time'),
+            $request->filled('checkout_extension_fee') ? $request->integer('checkout_extension_fee') : null,
+        );
 
         return back()->with('success', sprintf(
             'Jadwal cekout kamar %s diubah: %s → %s (%d malam, estimasi %s).',

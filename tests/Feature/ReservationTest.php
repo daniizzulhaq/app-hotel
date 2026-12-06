@@ -63,18 +63,18 @@ class ReservationTest extends TestCase
         $data['payment_method'] = 'tunai';
         $data['received'] = 1000000;
         $this->postJson(route('checkins.store'), $data)->assertOk()->assertJsonStructure(['redirect'])
-            ->assertSessionHas('success', fn ($message) => str_contains($message, 'Kembalian: Rp 47.800'));
+            ->assertSessionHas('success', fn ($message) => str_contains($message, 'Kembalian: Rp 172.000'));
 
         $this->assertDatabaseCount('stays', 2);
         $this->assertDatabaseCount('stay_services', 1);
         $this->assertSame(100000, (int) Stay::query()->sum('checkout_extension_fee'));
-        $this->assertSame(105800, (int) Stay::query()->sum('discount_amount'));
-        $this->assertSame(952200, (int) Stay::query()->sum('total'));
-        $this->assertSame(952200, (int) Stay::query()->sum('down_payment'));
-        $this->assertSame(952200, (int) CashTransaction::query()->sum('amount'));
+        $this->assertSame(92000, (int) Stay::query()->sum('discount_amount'));
+        $this->assertSame(828000, (int) Stay::query()->sum('total'));
+        $this->assertSame(828000, (int) Stay::query()->sum('down_payment'));
+        $this->assertSame(828000, (int) CashTransaction::query()->sum('amount'));
 
         $stay = Stay::query()->firstOrFail();
-        $this->get(route('stays.receipt', $stay))->assertOk()->assertSee('Perpanjangan cekout 2 jam')->assertSee('Diskon')->assertSee('Rp 952.200')->assertSee('LUNAS');
+        $this->get(route('stays.receipt', $stay))->assertOk()->assertSee('Perpanjangan cekout 2 jam')->assertSee('Diskon')->assertSee('Rp 828.000')->assertSee('LUNAS');
         $this->get(route('stays.invoice.pdf', $stay))->assertOk()->assertHeader('content-type', 'application/pdf');
 
         $this->travelTo($stay->planned_checkout_at->copy()->addMinutes(15));
@@ -84,8 +84,8 @@ class ReservationTest extends TestCase
             $this->assertSame(0, $bill['due']);
             $this->post(route('checkouts.store', $entry), ['payment_method' => 'qris'])->assertSessionHas('success');
         }
-        $this->assertSame(952200, (int) CashTransaction::query()->sum('amount'));
-        $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('Diskon')->assertSee('Rp 952.200')->assertSee('LUNAS');
+        $this->assertSame(828000, (int) CashTransaction::query()->sum('amount'));
+        $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('Diskon')->assertSee('Rp 828.000')->assertSee('LUNAS');
     }
 
     public function test_lateness_after_the_paid_extension_adds_only_unpaid_hours_and_keeps_discount(): void
@@ -93,15 +93,15 @@ class ReservationTest extends TestCase
         $data = array_replace($this->reservationData(), ['checkout_time' => '13:30', 'discount_type' => 'nominal', 'discount_value' => 33333]);
         $this->postJson(route('checkins.store'), $data)->assertOk();
         $stay = Stay::query()->with(['room.roomType', 'services'])->firstOrFail();
-        $this->assertSame(369167, $stay->total); // (300.000 + 50.000) × 1,15 − 33.333
+        $this->assertSame(316667, $stay->total); // 300.000 + 50.000 − 33.333
         $this->travelTo($stay->planned_checkout_at->copy()->setTime(14, 1));
         $bill = app(BillingCalculator::class)->forStay($stay);
         $this->assertSame(1, $bill['late_hours']);
         $this->assertSame(25000, $bill['late_fee']);
-        $this->assertSame(28750, $bill['due']);
+        $this->assertSame(25000, $bill['due']);
         $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
         $this->assertSame(33333, $stay->refresh()->discount_amount);
-        $this->assertSame(397917, $stay->total);
+        $this->assertSame(341667, $stay->total);
     }
 
     public function test_more_than_one_hundred_rooms_can_be_reserved_with_exact_discount_allocation(): void
@@ -117,8 +117,8 @@ class ReservationTest extends TestCase
         $this->postJson(route('checkins.store'), $data)->assertOk();
         $this->assertDatabaseCount('stays', 101);
         $this->assertSame(100001, (int) Stay::query()->sum('discount_amount'));
-        $this->assertSame(34744999, (int) Stay::query()->sum('total'));
-        $this->assertSame(34744999, (int) Stay::query()->sum('down_payment'));
+        $this->assertSame(30199999, (int) Stay::query()->sum('total'));
+        $this->assertSame(30199999, (int) Stay::query()->sum('down_payment'));
         $this->assertSame(1, Stay::query()->distinct()->count('invoice_group'));
     }
 
@@ -148,7 +148,7 @@ class ReservationTest extends TestCase
         $stay = Stay::query()->firstOrFail();
         $this->assertSame('15:20', $stay->checked_in_at->format('H:i'));
         $this->assertSame('12:00', $stay->planned_checkout_at->format('H:i'));
-        $this->assertSame(345000, $stay->discount_amount);
+        $this->assertSame(300000, $stay->discount_amount);
         $this->assertSame(0, $stay->total);
         $this->assertDatabaseCount('payments', 0);
         $this->get(route('stays.receipt', $stay))->assertOk()->assertSee('Diskon')->assertSee('LUNAS');
@@ -163,6 +163,6 @@ class ReservationTest extends TestCase
         $stay->refresh();
         $this->assertSame(33333, $stay->discount_amount);
         $this->assertSame(25000, $stay->checkout_extension_fee);
-        $this->assertSame(685417, $stay->total);
+        $this->assertSame(591667, $stay->total);
     }
 }

@@ -16,6 +16,7 @@ class StayScheduleRequest extends FormRequest
         return [
             'checkout_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'checkout_time' => ['required', 'date_format:H:i', 'after_or_equal:12:00'],
+            'checkout_extension_fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 

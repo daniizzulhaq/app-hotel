@@ -45,7 +45,11 @@ class CheckinService
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights);
 
             $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, $servicesTotal, $planned->format('H:i'), (int) ($data['discount_amount'] ?? 0));
+            $nightlyRate = (int) ($data['nightly_rate'] ?? $room->roomType->price_per_night);
+            $estimate = $this->billing->estimateMenginap(
+                $room->roomType, $nights, $servicesTotal, $planned->format('H:i'), (int) ($data['discount_amount'] ?? 0), $nightlyRate,
+                isset($data['checkout_extension_fee']) ? (int) $data['checkout_extension_fee'] : null,
+            );
             $paid = (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($paid, $estimate['total']);
 
@@ -61,6 +65,7 @@ class CheckinService
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
+                'nightly_rate' => $nightlyRate,
                 'checkout_extension_hours' => $estimate['checkout_extension_hours'],
                 'checkout_extension_fee' => $estimate['checkout_extension_fee'],
                 'discount_amount' => $estimate['discount_amount'],
@@ -117,7 +122,10 @@ class CheckinService
 
             $nights = max(1, (int) today()->diffInDays($booking->check_out_date));
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights, $booking->id);
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, 0, $planned->format('H:i'));
+            $estimate = $this->billing->estimateMenginap(
+                $room->roomType, $nights, 0, $planned->format('H:i'), 0, null,
+                isset($data['checkout_extension_fee']) ? (int) $data['checkout_extension_fee'] : null,
+            );
             $extra = (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($booking->down_payment + $extra, $estimate['total']);
 
@@ -134,6 +142,7 @@ class CheckinService
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
+                'nightly_rate' => $room->roomType->price_per_night,
                 'checkout_extension_hours' => $estimate['checkout_extension_hours'],
                 'checkout_extension_fee' => $estimate['checkout_extension_fee'],
                 'tax' => $estimate['tax'],
@@ -161,9 +170,9 @@ class CheckinService
      * Ubah jadwal cekout tamu menginap yang masih aktif (mis. late checkout / tambah malam).
      * Jumlah malam & estimasi harga kamar dihitung ulang dari tanggal cekout baru.
      */
-    public function reschedule(Stay $stay, string $date, string $time): Stay
+    public function reschedule(Stay $stay, string $date, string $time, ?int $extensionFee = null): Stay
     {
-        return DB::transaction(function () use ($stay, $date, $time) {
+        return DB::transaction(function () use ($stay, $date, $time, $extensionFee) {
             $stay = Stay::query()->whereKey($stay->id)->lockForUpdate()->firstOrFail();
 
             if ($stay->status !== StayStatus::Aktif || $stay->type !== StayType::Menginap) {
@@ -180,8 +189,12 @@ class CheckinService
 
             $this->assertScheduleFree($room, $stay->checked_in_at, $planned, $stay->booking_id);
 
+            if ($extensionFee === null && $time === $stay->planned_checkout_at->format('H:i')) {
+                $extensionFee = $stay->checkout_extension_fee;
+            }
+
             $estimate = $this->billing->estimateMenginap(
-                $room->roomType, $nights, (int) $stay->services()->sum('subtotal'), $time, $stay->discount_amount,
+                $room->roomType, $nights, (int) $stay->services()->sum('subtotal'), $time, $stay->discount_amount, $stay->nightlyRate(), $extensionFee,
             );
             $this->assertNotOverpaid($stay->down_payment, $estimate['total']);
 

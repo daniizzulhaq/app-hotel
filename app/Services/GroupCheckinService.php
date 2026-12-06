@@ -44,6 +44,8 @@ class GroupCheckinService
                         $room->roomType, (int) $data['nights'],
                         $room->id === $serviceRoomId ? $servicesTotal : 0,
                         $data['checkout_time'] ?? '12:00',
+                        0, isset($data['room_rates'][$room->id]) ? (int) $data['room_rates'][$room->id] : null,
+                        isset($data['checkout_extension_fee']) ? (int) $data['checkout_extension_fee'] : null,
                     )['total'];
                 }
 
@@ -72,6 +74,7 @@ class GroupCheckinService
                 $roomData = array_replace($data, [
                     'room_id' => $room->id,
                     'discount_amount' => $roomDiscount,
+                    'nightly_rate' => $data['room_rates'][$room->id] ?? $room->roomType->price_per_night,
                     'payment_amount' => $allocation,
                     'received' => $transit ? $prices[$room->id] : $allocation,
                     'transit_package_id' => $data['packages'][$room->id] ?? $data['transit_package_id'] ?? null,

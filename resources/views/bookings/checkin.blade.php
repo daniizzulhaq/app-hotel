@@ -4,12 +4,11 @@
               pay: @js(old('payment_amount', '')), nowTime: @js(now()->format('H:i')), checkinAt: @js(old('checkin_time', now()->format('H:i'))),
               defaultCheckout: '12:00', checkoutTime: @js(old('checkout_time', '12:00')),
               roomPrice: {{ $estimate['room_price'] }}, extensionRate: {{ \App\Models\HotelSetting::current()->late_fee_per_hour }},
-              taxPercent: {{ \App\Models\HotelSetting::current()->tax_percent }}, servicePercent: {{ \App\Models\HotelSetting::current()->service_percent }},
+              customExtensionFee: @js(old('checkout_extension_fee', '')),
               get extensionHours() { const [h, m] = (this.checkoutTime || '12:00').split(':').map(Number); return Math.max(0, Math.ceil((h * 60 + m - 720) / 60)) },
-              get extensionFee() { return this.extensionHours * this.extensionRate },
-              get tax() { return Math.round((this.roomPrice + this.extensionFee) * this.taxPercent / 100) },
-              get service() { return Math.round((this.roomPrice + this.extensionFee) * this.servicePercent / 100) },
-              get total() { return this.roomPrice + this.extensionFee + this.tax + this.service },
+              get hasCustomExtensionFee() { return this.customExtensionFee !== '' && this.customExtensionFee !== null },
+              get extensionFee() { return this.extensionHours > 0 ? (this.hasCustomExtensionFee ? Number(this.customExtensionFee) || 0 : this.extensionHours * this.extensionRate) : 0 },
+              get total() { return this.roomPrice + this.extensionFee },
               get remaining() { return Math.max(0, this.total - {{ $booking->down_payment }}) },
               get payAmount() { return Math.max(0, Number(this.pay) || 0) }
           }">
@@ -38,13 +37,14 @@
                 </div>
                 <p class="col-span-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">Cekout standar 12.00. Perpanjangan {{ rupiah($hs->late_fee_per_hour) }}/jam/kamar, dibulatkan ke atas.</p>
             </div>
+            <div x-show="extensionHours > 0" x-cloak class="mt-3">
+                <x-field label="Biaya undur cekout per kamar (opsional)" name="checkout_extension_fee" type="number" min="0" step="1" x-model="customExtensionFee" x-bind:disabled="extensionHours === 0" placeholder="Isi biaya, 0 untuk gratis" hint="Jika kosong, memakai tarif per jam. Isi sendiri sesuai kesepakatan dengan tamu." />
+            </div>
             <x-input-error :messages="$errors->get('checkin_time')" />
             <x-input-error :messages="$errors->get('checkout_time')" />
             <dl class="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
                 <div class="flex justify-between"><dt>Kamar {{ $nights }} malam</dt><dd class="tabular-nums">{{ rupiah($estimate['room_price']) }}</dd></div>
                 <div x-show="extensionHours > 0" x-cloak class="flex justify-between"><dt>Perpanjangan cekout <span x-text="extensionHours"></span> jam</dt><dd class="tabular-nums" x-text="rupiah(extensionFee)"></dd></div>
-                <div class="flex justify-between"><dt>Pajak</dt><dd class="tabular-nums" x-text="rupiah(tax)"></dd></div>
-                <div class="flex justify-between"><dt>Service</dt><dd class="tabular-nums" x-text="rupiah(service)"></dd></div>
                 <div class="flex justify-between text-base font-bold"><dt>Total estimasi</dt><dd class="tabular-nums" x-text="rupiah(total)"></dd></div>
                 <div class="flex justify-between text-emerald-700"><dt>DP booking (terbawa)</dt><dd class="tabular-nums">− {{ rupiah($booking->down_payment) }}</dd></div>
                 <div class="flex justify-between font-semibold"><dt>Sisa</dt><dd class="tabular-nums" x-text="rupiah(remaining)"></dd></div>
@@ -64,8 +64,8 @@
                 <x-input-error :messages="$errors->get('payment_amount')" />
             </div>
             <x-payment-fields :methods="$methods" amount="payAmount" :step="1" />
-            <p x-show="extensionHours > 0 && extensionRate <= 0" x-cloak class="text-sm text-rose-600">Atur tarif perpanjangan cekout di Pengaturan terlebih dahulu.</p>
-            <button type="submit" class="btn-primary w-full text-base" :disabled="(extensionHours > 0 && extensionRate <= 0) || payAmount > remaining"><x-icon name="arrow-in" /> Proses Cekin</button>
+            <p x-show="extensionHours > 0 && extensionRate <= 0 && !hasCustomExtensionFee" x-cloak class="text-sm text-rose-600">Isi biaya undur cekout, atau 0 jika gratis.</p>
+            <button type="submit" class="btn-primary w-full text-base" :disabled="(extensionHours > 0 && extensionRate <= 0 && !hasCustomExtensionFee) || payAmount > remaining"><x-icon name="arrow-in" /> Proses Cekin</button>
             <a href="{{ route('bookings.index') }}" class="btn-secondary w-full">Batal</a>
         </section>
     </form>

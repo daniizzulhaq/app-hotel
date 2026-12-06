@@ -32,15 +32,16 @@
                     <button type="button" class="btn-sm bg-slate-100 text-slate-700 hover:bg-slate-200" @click="open = !open">
                         <x-icon name="calendar-days" class="h-4 w-4" /> Ubah jadwal cekout
                     </button>
-                    <form x-show="open" x-cloak method="POST" action="{{ route('stays.schedule', $stay) }}" class="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
+                    <form x-show="open" x-cloak method="POST" action="{{ route('stays.schedule', $stay) }}" x-data="{ checkoutAt: @js(old('checkout_time', $stay->planned_checkout_at->format('H:i'))) }" class="mt-3 space-y-3 rounded-xl border border-slate-200 p-4">
                         @csrf
                         @method('PATCH')
                         <p class="text-sm text-slate-600">Untuk late checkout atau tamu menambah/mengurangi malam. Jumlah malam & harga kamar dihitung ulang otomatis.</p>
                         <div class="grid gap-3 sm:grid-cols-2">
                             <x-field label="Tanggal cekout" name="checkout_date" type="date" :value="$stay->planned_checkout_at->toDateString()" :min="today()->toDateString()" required />
-                            <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" :value="$stay->planned_checkout_at->format('H:i')" min="12:00" required
-                                :hint="'Standar 12.00. Perpanjangan: '.rupiah($setting->late_fee_per_hour).'/jam/kamar, dibulatkan ke atas.'" />
+                            <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" x-model="checkoutAt" :value="$stay->planned_checkout_at->format('H:i')" min="12:00" required
+                                hint="Standar 12.00. Biaya undur cekout bisa diisi sendiri di bawah." />
                         </div>
+                        <x-field label="Biaya undur cekout per kamar (opsional)" name="checkout_extension_fee" type="number" :value="$stay->checkout_extension_hours > 0 ? $stay->checkout_extension_fee : null" x-bind:disabled="checkoutAt === '12:00'" min="0" step="1" placeholder="Isi biaya, 0 untuk gratis" hint="Kosongkan untuk memakai tarif per jam. Jika jam tetap sama, biaya sebelumnya tetap dipakai." />
                         <div class="flex justify-end gap-2">
                             <button type="button" class="btn-secondary" @click="open = false">Batal</button>
                             <x-primary-button>Simpan Jadwal</x-primary-button>
@@ -56,7 +57,7 @@
                         @if ($stay->isTransit())
                             Sewa transit {{ $stay->duration }} jam {{ $stay->transitPackage ? '(paket)' : '' }}
                         @else
-                            Kamar {{ $stay->duration }} malam × {{ rupiah($stay->room->roomType->price_per_night) }}
+                            Kamar {{ $stay->duration }} malam × {{ rupiah($stay->nightlyRate()) }}
                         @endif
                     </dt>
                     <dd class="font-semibold tabular-nums">{{ rupiah($bill['room_price']) }}</dd>
@@ -73,10 +74,6 @@
                 @if ($bill['checkout_extension_fee'] > 0)
                     <div class="flex justify-between py-2"><dt>Perpanjangan cekout {{ $bill['checkout_extension_hours'] }} jam</dt><dd class="tabular-nums">{{ rupiah($bill['checkout_extension_fee']) }}</dd></div>
                 @endif
-                @unless ($stay->isTransit())
-                    <div class="flex justify-between py-2"><dt class="text-slate-600">Pajak ({{ (float) $setting->tax_percent }}%)</dt><dd class="tabular-nums">{{ rupiah($bill['tax']) }}</dd></div>
-                    <div class="flex justify-between py-2"><dt class="text-slate-600">Service ({{ (float) $setting->service_percent }}%)</dt><dd class="tabular-nums">{{ rupiah($bill['service_charge']) }}</dd></div>
-                @endunless
                 @if ($bill['discount_amount'] > 0)
                     <div class="flex justify-between py-2 text-emerald-700"><dt>Diskon</dt><dd class="tabular-nums">− {{ rupiah($bill['discount_amount']) }}</dd></div>
                 @endif

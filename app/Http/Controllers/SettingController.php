@@ -16,7 +16,7 @@ class SettingController extends Controller
 
     public function update(SettingUpdateRequest $request): RedirectResponse
     {
-        HotelSetting::current()->update($request->validated());
+        HotelSetting::current()->update($request->validated() + ['tax_percent' => 0, 'service_percent' => 0]);
 
         return redirect()->route('settings.edit')->with('success', 'Pengaturan berhasil disimpan.');
     }

@@ -53,9 +53,9 @@ class CheckinCheckoutTest extends TestCase
 
         $stay = Stay::query()->firstOrFail();
         $this->assertSame(900000, $stay->room_price);
-        $this->assertSame(90000, $stay->tax);           // 10%
-        $this->assertSame(45000, $stay->service_charge); // 5%
-        $this->assertSame(1035000, $stay->total);
+        $this->assertSame(0, $stay->tax);
+        $this->assertSame(0, $stay->service_charge);
+        $this->assertSame(900000, $stay->total);
         $this->assertSame(RoomStatus::Terisi, $room->refresh()->status);
         $this->assertSame('12:00', $stay->planned_checkout_at->format('H:i'));
         $this->assertDatabaseHas('cash_transactions', ['category' => 'Menginap', 'amount' => 500000, 'type' => 'masuk']);
@@ -76,8 +76,8 @@ class CheckinCheckoutTest extends TestCase
         $this->travelTo($stay->planned_checkout_at->copy()->addMinutes(70));
         $this->actingAs($this->resepsionis)->get("/cekout/{$stay->id}")->assertOk()->assertSee('Denda telat 2 jam');
 
-        // base = 900.000 + 70.000 + 50.000 = 1.020.000; pajak 102.000; service 51.000; total 1.173.000; sisa 673.000
-        $this->actingAs($this->resepsionis)->post("/cekout/{$stay->id}", ['payment_method' => 'tunai', 'received' => 600000])
+        // Total = 900.000 + 70.000 + 50.000 = 1.020.000; sisa 520.000, tanpa pajak/service.
+        $this->actingAs($this->resepsionis)->post("/cekout/{$stay->id}", ['payment_method' => 'tunai', 'received' => 500000])
             ->assertSessionHas('error');
 
         $this->actingAs($this->resepsionis)->post("/cekout/{$stay->id}", ['payment_method' => 'qris'])
@@ -86,17 +86,17 @@ class CheckinCheckoutTest extends TestCase
         $stay->refresh();
         $this->assertSame(StayStatus::Selesai, $stay->status);
         $this->assertSame(50000, $stay->late_fee);
-        $this->assertSame(1173000, $stay->total);
+        $this->assertSame(1020000, $stay->total);
         $this->assertSame(RoomStatus::Dibersihkan, $room->refresh()->status);
         $this->assertSame(CleaningStatus::Menunggu, Cleaning::query()->where('stay_id', $stay->id)->firstOrFail()->status);
 
-        // Pelunasan dipecah: Layanan 70.000 + Menginap 603.000.
+        // Pelunasan dipecah: Layanan 70.000 + Menginap 450.000.
         $this->assertSame(70000, (int) CashTransaction::query()->where('category', 'Layanan')->sum('amount'));
-        $this->assertSame(1103000, (int) CashTransaction::query()->where('category', 'Menginap')->sum('amount'));
-        $this->assertSame(1173000, (int) $stay->payments()->sum('amount'));
+        $this->assertSame(950000, (int) CashTransaction::query()->where('category', 'Menginap')->sum('amount'));
+        $this->assertSame(1020000, (int) $stay->payments()->sum('amount'));
 
         // Invoice, PDF, struk cekin.
-        $this->actingAs($this->resepsionis)->get("/stay/{$stay->id}/invoice")->assertOk()->assertSee('LUNAS')->assertSee('Rp 1.173.000');
+        $this->actingAs($this->resepsionis)->get("/stay/{$stay->id}/invoice")->assertOk()->assertSee('LUNAS')->assertSee('Rp 1.020.000')->assertDontSee('Pajak')->assertDontSee('Service');
         $this->actingAs($this->resepsionis)->get("/stay/{$stay->id}/invoice/pdf")->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($this->resepsionis)->get("/stay/{$stay->id}/bukti-cekin")->assertOk()->assertSee('BUKTI CEKIN');
 
@@ -180,7 +180,7 @@ class CheckinCheckoutTest extends TestCase
         $stay->refresh();
         $this->assertSame(3, $stay->duration);
         $this->assertSame(1350000, $stay->room_price);
-        $this->assertSame(1552500, $stay->total);
+        $this->assertSame(1350000, $stay->total);
 
         // Booking tamu lain datang tgl cekout → late checkout lewat jam cekin (14:00) ditolak.
         Booking::query()->create([

@@ -24,6 +24,7 @@ class Stay extends Model
         'checked_out_at',
         'duration',
         'room_price',
+        'nightly_rate',
         'checkout_extension_hours',
         'checkout_extension_fee',
         'discount_amount',
@@ -48,6 +49,7 @@ class Stay extends Model
             'checked_out_at' => 'datetime',
             'duration' => 'integer',
             'room_price' => 'integer',
+            'nightly_rate' => 'integer',
             'checkout_extension_hours' => 'integer',
             'checkout_extension_fee' => 'integer',
             'discount_amount' => 'integer',
@@ -104,6 +106,11 @@ class Stay extends Model
     public function isTransit(): bool
     {
         return $this->type === StayType::Transit;
+    }
+
+    public function nightlyRate(): int
+    {
+        return $this->nightly_rate ?? (int) round($this->room_price / max(1, $this->duration));
     }
 
     /** Sisa menit sebelum jadwal cekout (negatif = sudah lewat). */

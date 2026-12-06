@@ -15,7 +15,8 @@
             'rooms' => $rooms, 'roomIds' => array_map('strval', old('room_ids', $selectedRoom ? [$selectedRoom] : [])),
             'services' => $services, 'serviceItems' => array_values(old('services', [])),
             'nights' => (int) old('nights', 1), 'pay' => old('payment_amount', ''),
-            'taxPercent' => (float) $taxPercent, 'servicePercent' => (float) $servicePercent,
+            'roomRates' => (object) old('room_rates', []),
+            'customExtensionFee' => old('checkout_extension_fee', ''),
             'extensionRate' => $extensionRate, 'checkoutTime' => old('checkout_time', '12:00'),
             'today' => $today, 'nowTime' => $nowTime, 'serverTime' => now()->toIso8601String(), 'timezone' => $timezone,
             'discountType' => old('discount_type', 'nominal'), 'discountValue' => old('discount_value', ''),
@@ -85,9 +86,20 @@
                 @else
                     <div x-show="selectedRooms.length" class="mt-4 space-y-2">
                         <template x-for="room in selectedRooms" :key="room.id">
-                            <div class="flex items-center justify-between gap-3 rounded-xl bg-white/10 p-3">
-                                <div class="min-w-0"><p class="font-bold">Kamar <span x-text="room.number"></span></p><p class="text-xs text-white/80" x-text="room.type + ' · ' + room.capacity + ' orang'"></p></div>
-                                <p class="shrink-0 text-sm font-semibold" x-text="rupiah(room.price_per_night) + '/malam'"></p>
+                            <div class="space-y-3 rounded-xl bg-white/10 p-3">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0"><p class="font-bold">Kamar <span x-text="room.number"></span></p><p class="text-xs text-white/80" x-text="room.type + ' · ' + room.capacity + ' orang'"></p></div>
+                                    <div class="shrink-0 text-right">
+                                        <p class="text-sm font-semibold" x-text="rupiah(roomRate(room)) + '/malam'"></p>
+                                        <button type="button" @click="editRoomRate(room)" class="mt-1 min-h-[32px] text-xs font-semibold underline" :aria-label="'Ubah harga kamar ' + room.number">Ubah harga</button>
+                                    </div>
+                                </div>
+                                <div x-show="editingRates[room.id]" class="space-y-2 border-t border-white/20 pt-3">
+                                    <label :for="'room-rate-' + room.id" class="block text-xs font-semibold">Harga khusus per malam (Rp)</label>
+                                    <input :id="'room-rate-' + room.id" type="number" x-model="roomRates[room.id]" min="0" max="1000000000" step="1" :required="!!editingRates[room.id]" class="form-input text-slate-800" :aria-label="'Harga kamar ' + room.number + ' per malam'">
+                                    <p class="text-xs text-white/80">Harga asli <span x-text="rupiah(room.price_per_night)"></span>/malam. Berlaku untuk reservasi ini.</p>
+                                    <button type="button" @click="resetRoomRate(room)" class="min-h-[32px] text-xs font-semibold underline">Pakai harga asli</button>
+                                </div>
                             </div>
                         </template>
                     </div>
@@ -124,14 +136,17 @@
                     </div>
                     <div class="rounded-xl bg-white p-3 text-slate-800">
                         <label class="flex min-h-touch cursor-pointer items-center gap-3 text-sm font-semibold">
-                            <input type="checkbox" x-model="extensionEnabled" :disabled="extensionRate <= 0" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                            Undur jam cekout (berbayar)
+                            <input type="checkbox" x-model="extensionEnabled" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                            Undur jam cekout
                         </label>
-                        <p class="text-xs text-slate-500" x-text="extensionRate > 0 ? rupiah(extensionRate) + '/jam/kamar, dibulatkan ke atas.' : 'Atur tarif perpanjangan cekout di Pengaturan untuk mengaktifkan.'"></p>
+                        <p class="text-xs text-slate-500">Biaya dapat diisi sendiri sesuai kesepakatan dengan tamu.</p>
                         <div x-show="extensionEnabled" class="mt-3 space-y-2">
                             <label for="checkout_time" class="text-sm font-semibold">Cekout sampai pukul</label>
                             <input id="checkout_time" type="time" x-model="checkoutTime" min="12:01" max="23:59" :required="extensionEnabled" :disabled="!extensionEnabled" class="form-input">
-                            <p class="text-sm text-brand-700" x-text="extensionHours + ' jam × ' + selectedRooms.length + ' kamar = ' + rupiah(extensionTotal)"></p>
+                            <label for="checkout_extension_fee" class="block text-sm font-semibold">Biaya undur cekout per kamar (Rp)</label>
+                            <input id="checkout_extension_fee" type="number" x-model="customExtensionFee" min="0" max="1000000000" step="1" :disabled="!extensionEnabled" :required="extensionEnabled && extensionRate <= 0" :placeholder="extensionRate > 0 ? 'Otomatis ' + rupiah(extensionHours * extensionRate) : 'Isi biaya, 0 untuk gratis'" class="form-input">
+                            <p class="text-xs text-slate-500">Isi 0 untuk gratis. <span x-show="extensionRate > 0">Jika kosong, dihitung <span x-text="rupiah(extensionRate)"></span>/jam/kamar.</span></p>
+                            <p class="text-sm text-brand-700" x-text="rupiah(extensionFeePerRoom) + ' × ' + selectedRooms.length + ' kamar = ' + rupiah(extensionTotal)"></p>
                         </div>
                     </div>
                 </section>
@@ -165,18 +180,16 @@
                         <div><label for="discount_type" class="mb-1.5 block text-sm font-medium">Jenis</label><select id="discount_type" x-model="discountType" class="form-input"><option value="nominal">Rupiah</option><option value="persen">Persen</option></select></div>
                         <div class="col-span-2"><label for="discount_value" class="mb-1.5 block text-sm font-medium">Nilai diskon</label><input id="discount_value" type="number" min="0" :max="discountType === 'persen' ? 100 : grossTotal" :step="discountType === 'persen' ? 0.01 : 1" x-model="discountValue" placeholder="0" class="form-input"></div>
                     </div>
-                    <p class="text-xs text-slate-500">Diskon dihitung dari total setelah pajak dan service.</p>
+                    <p class="text-xs text-slate-500">Diskon dihitung dari total kamar dan biaya tambahan.</p>
                     <p x-show="!validDiscount" class="text-sm text-rose-600">Diskon tidak boleh melebihi total tagihan atau 100%.</p>
                 </section>
 
                 <section class="card space-y-5 p-5 sm:p-6">
                     <h2 class="text-lg font-bold text-slate-900">Total & pembayaran</h2>
                     <dl class="space-y-3 text-sm">
-                        <div class="flex justify-between gap-3"><dt>Kamar <span x-text="selectedRooms.map(room => room.number).join(', ')"></span> · <span x-text="safeNights"></span> malam</dt><dd class="shrink-0 font-semibold" x-text="rupiah(roomPrice)"></dd></div>
+                        <template x-for="room in selectedRooms" :key="room.id"><div class="flex justify-between gap-3"><dt>Kamar <span x-text="room.number"></span><span class="block text-xs text-slate-500" x-text="safeNights + ' malam × ' + rupiah(roomRate(room))"></span></dt><dd class="shrink-0 font-semibold" x-text="rupiah(roomRate(room) * safeNights)"></dd></div></template>
                         <template x-for="item in selectedServices" :key="item.service_id"><div class="flex justify-between gap-3"><dt x-text="item.service.name + ' × ' + item.qty"></dt><dd class="shrink-0" x-text="rupiah(item.service.price * item.qty)"></dd></div></template>
                         <div x-show="extensionEnabled" class="flex justify-between gap-3"><dt>Perpanjangan cekout <span x-text="extensionHours"></span> jam / kamar</dt><dd class="shrink-0" x-text="rupiah(extensionTotal)"></dd></div>
-                        <div class="flex justify-between gap-3 text-slate-500"><dt>Pajak ({{ (float) $taxPercent }}%)</dt><dd x-text="rupiah(tax)"></dd></div>
-                        <div class="flex justify-between gap-3 text-slate-500"><dt>Service ({{ (float) $servicePercent }}%)</dt><dd x-text="rupiah(serviceCharge)"></dd></div>
                         <div x-show="discountAmount > 0" class="flex justify-between gap-3 text-emerald-700"><dt>Diskon</dt><dd x-text="'− ' + rupiah(discountAmount)"></dd></div>
                         <div class="flex justify-between gap-3 border-t border-slate-200 pt-3 text-lg font-bold"><dt>Total</dt><dd class="text-brand-700" x-text="rupiah(total)"></dd></div>
                     </dl>

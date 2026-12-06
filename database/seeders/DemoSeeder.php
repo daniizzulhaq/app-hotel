@@ -56,8 +56,7 @@ class DemoSeeder extends Seeder
                 'planned_checkout_at' => today()->setTime(12, 0),
                 'duration' => 2,
                 'room_price' => $roomPrice,
-                'tax' => (int) round($roomPrice * 0.10),
-                'service_charge' => (int) round($roomPrice * 0.05),
+                'total' => $roomPrice,
                 'down_payment' => 500000,
             ]);
             $this->pay($stay, null, 500000, PaymentMethod::Tunai, CashCategory::Menginap, $resepsionis, now()->subDay()->setTime(14, 10));
@@ -73,8 +72,7 @@ class DemoSeeder extends Seeder
                 'planned_checkout_at' => today()->addDays(3)->setTime(12, 0),
                 'duration' => 3,
                 'room_price' => $roomPrice,
-                'tax' => (int) round($roomPrice * 0.10),
-                'service_charge' => (int) round($roomPrice * 0.05),
+                'total' => $roomPrice,
                 'down_payment' => 1000000,
             ]);
             $this->pay($stay, null, 1000000, PaymentMethod::Transfer, CashCategory::Menginap, $resepsionis, now()->subHours(3));

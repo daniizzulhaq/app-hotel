@@ -19,17 +19,6 @@
         </section>
 
         <section class="card space-y-4 p-5 sm:p-6">
-            <div>
-                <h2 class="text-base font-bold text-slate-900">Pajak & Service</h2>
-                <p class="text-sm text-slate-500">Berlaku untuk tagihan menginap (kamar + layanan + denda). Harga transit sudah final.</p>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-field label="Pajak" name="tax_percent" type="number" :value="(float) $setting->tax_percent" min="0" max="100" step="0.01" required suffix="%" />
-                <x-field label="Service" name="service_percent" type="number" :value="(float) $setting->service_percent" min="0" max="100" step="0.01" required suffix="%" />
-            </div>
-        </section>
-
-        <section class="card space-y-4 p-5 sm:p-6">
             <h2 class="text-base font-bold text-slate-900">Transit & Struk</h2>
             <x-field label="Batas peringatan transit" name="transit_warning_minutes" type="number" :value="$setting->transit_warning_minutes" min="1" max="240" required suffix="menit"
                 hint="Countdown berubah kuning & muncul notifikasi saat sisa waktu kurang dari angka ini." />

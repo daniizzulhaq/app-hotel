@@ -1,11 +1,4 @@
-{{-- Layout cetak: CSS polos agar sama di browser (print) dan PDF (dompdf). --}}
-@php
-    $narrow = $narrow ?? false;
-    $logoSrc = null;
-    if ($hotel->logo) {
-        $logoSrc = $pdf ? (is_file(storage_path('app/public/'.$hotel->logo)) ? storage_path('app/public/'.$hotel->logo) : null) : $hotel->logoUrl();
-    }
-@endphp
+{{-- Semua dokumen transaksi memakai kertas termal 58 mm, dengan area isi 48 mm. --}}
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -13,44 +6,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · {{ $hotel->name }}</title>
     <style>
+        @page { margin: 0; @unless ($pdf) size: 58mm 297mm; @endunless }
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: DejaVu Sans, Arial, Helvetica, sans-serif; color: #1e293b; font-size: {{ $narrow ? '11px' : '12px' }}; background: {{ $pdf ? '#fff' : '#f1f5f9' }}; }
-        .sheet { background: #fff; margin: {{ $pdf ? '0' : '24px auto' }}; padding: {{ $narrow ? '12px' : '28px' }}; width: 100%; max-width: {{ $narrow ? '80mm' : '180mm' }}; {{ $pdf ? '' : 'box-shadow: 0 1px 3px rgba(0,0,0,.1); border-radius: 8px;' }} }
+        body { margin: 0; font-family: DejaVu Sans, Arial, Helvetica, sans-serif; color: #000; font-size: 10px; line-height: 1.4; background: {{ $pdf ? '#fff' : '#f1f5f9' }}; }
+        .sheet { box-sizing: content-box; width: 48mm; max-width: 48mm; margin: {{ $pdf ? '0' : '16px auto' }}; padding: 3mm 5mm; background: #fff; {{ $pdf ? '' : 'box-shadow: 0 1px 3px rgba(0,0,0,.1);' }} }
         .center { text-align: center; }
         .right { text-align: right; }
-        .muted { color: #64748b; }
+        .muted { color: #333; }
         .bold { font-weight: bold; }
-        .brand { color: #08879C; }
-        h1 { font-size: {{ $narrow ? '14px' : '18px' }}; margin: 0; }
-        h2 { font-size: {{ $narrow ? '12px' : '15px' }}; margin: 0 0 4px; letter-spacing: .5px; }
-        table { width: 100%; border-collapse: collapse; }
-        .items td, .items th { padding: 5px 0; border-bottom: 1px dashed #cbd5e1; vertical-align: top; }
-        .items th { text-align: left; font-size: 10px; text-transform: uppercase; color: #64748b; }
-        .meta td { padding: 2px 0; vertical-align: top; }
+        .brand { color: #000; }
+        h1 { margin: 0; font-size: 12px; }
+        h2 { margin: 0 0 4px; font-size: 11px; }
+        p { margin: 6px 0; }
+        h1, h2, p, td, th, .document-code { overflow-wrap: anywhere; word-wrap: break-word; }
+        .document-heading { margin-bottom: 8px; }
+        .document-code { margin: 3px 0 5px; font-size: 9px; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        td, th { vertical-align: top; }
+        tr { page-break-inside: avoid; }
+        .items td, .items th { padding: 4px 0; border-bottom: 1px dashed #666; }
+        .items th { text-align: left; font-size: 9px; }
+        .items th.right { text-align: right; }
+        .meta td { padding: 2px 0; }
+        .meta td:first-child:not(:last-child) { width: 32%; padding-right: 5px; }
         .totals td { padding: 3px 0; }
-        .grand td { padding-top: 6px; border-top: 2px solid #1e293b; font-size: {{ $narrow ? '13px' : '15px' }}; font-weight: bold; }
-        .hr { border-top: 1px dashed #94a3b8; margin: 10px 0; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #E8F8FB; color: #08879C; font-weight: bold; font-size: 10px; }
-        .badge-transit { background: #ede9fe; color: #6d28d9; }
-        .stamp { display: inline-block; border: 2px solid #059669; color: #059669; padding: 2px 10px; font-weight: bold; border-radius: 4px; transform: rotate(-4deg); }
-        .header-table td { vertical-align: middle; }
-        .toolbar { max-width: {{ $narrow ? '80mm' : '180mm' }}; margin: 16px auto 0; display: flex; gap: 8px; flex-wrap: wrap; }
-        .toolbar a, .toolbar button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; font: 600 14px Arial, sans-serif; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
-        .btn-p { background: #0AA5BE; color: #fff; }
-        .btn-s { background: #fff; color: #334155; border: 1px solid #cbd5e1 !important; }
-        .flash { max-width: {{ $narrow ? '80mm' : '180mm' }}; margin: 16px auto 0; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 10px 14px; border-radius: 10px; font: 14px Arial, sans-serif; }
-        @media screen and (max-width: 480px) {
-            .sheet { margin: 12px auto; padding: 16px; border-radius: 0; }
-            .toolbar, .flash { margin: 12px 10px 0; }
-            td { overflow-wrap: anywhere; }
-        }
+        .items td.right, .items th.right, .totals td.right, .meta td.right { width: 46%; padding-left: 4px; white-space: nowrap; font-size: 9px; }
+        .grand td { padding-top: 6px; border-top: 1px solid #000; font-size: 11px; font-weight: bold; }
+        .grand td.right { font-size: 10px; }
+        .hr { margin: 8px 0; border-top: 1px dashed #666; }
+        .badge { display: inline-block; padding: 2px 3px; font-size: 9px; font-weight: bold; }
+        .stamp { display: inline-block; padding: 2px 8px; border: 1px solid #000; font-size: 10px; font-weight: bold; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 6px; width: 58mm; max-width: 100%; margin: 16px auto 0; }
+        .toolbar a, .toolbar button { display: flex; flex: 1 1 80px; align-items: center; justify-content: center; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; font: 600 12px Arial, sans-serif; text-decoration: none; cursor: pointer; }
+        .btn-p { color: #fff; background: #0AA5BE; }
+        .btn-s { color: #334155; background: #fff; border: 1px solid #cbd5e1 !important; }
+        .flash { width: 58mm; max-width: 100%; margin: 16px auto 0; padding: 10px; border: 1px solid #a7f3d0; border-radius: 8px; color: #065f46; background: #ecfdf5; font: 12px Arial, sans-serif; }
+        .print-hint { width: 58mm; max-width: 100%; margin: 8px auto; font: 11px/1.5 Arial, sans-serif; color: #475569; }
         @media print {
-            body { background: #fff; }
-            .sheet { margin: 0; box-shadow: none; border-radius: 0; max-width: none; }
+            html, body { width: 58mm; background: #fff; }
+            .sheet { margin: 0; box-shadow: none; }
             .no-print { display: none !important; }
-            @page { margin: {{ $narrow ? '0' : '12mm' }}; {{ $narrow ? 'size: 80mm auto;' : '' }} }
         }
     </style>
+    @unless ($pdf)
+        <style id="thermal-page-size"></style>
+    @endunless
 </head>
 <body>
     @unless ($pdf)
@@ -58,25 +58,19 @@
             <div class="flash no-print">{{ session('success') }}</div>
         @endif
         <div class="toolbar no-print">
-            <button type="button" class="btn-p" onclick="window.print()">Cetak</button>
+            <button type="button" class="btn-p" onclick="window.print()">Cetak 58 mm</button>
             @yield('toolbar')
             <a href="{{ $backUrl ?? url()->previous() }}" class="btn-s">Kembali</a>
         </div>
+        <p class="print-hint no-print">Kertas termal 58 mm · skala 100% · matikan header dan footer pada pengaturan cetak.</p>
     @endunless
 
-    <div class="sheet">
-        <table class="header-table">
-            <tr>
-                @if ($logoSrc && ! $narrow)
-                    <td style="width: 64px;"><img src="{{ $logoSrc }}" alt="" style="max-width: 56px; max-height: 56px;"></td>
-                @endif
-                <td class="{{ $narrow ? 'center' : '' }}">
-                    <h1>{{ $hotel->name }}</h1>
-                    @if ($hotel->address)<div class="muted">{{ $hotel->address }}</div>@endif
-                    @if ($hotel->phone)<div class="muted">Telp. {{ $hotel->phone }}</div>@endif
-                </td>
-            </tr>
-        </table>
+    <div id="thermal-sheet" class="sheet">
+        <div class="center">
+            <h1>{{ $hotel->name }}</h1>
+            @if ($hotel->address)<div class="muted">{{ $hotel->address }}</div>@endif
+            @if ($hotel->phone)<div class="muted">Telp. {{ $hotel->phone }}</div>@endif
+        </div>
         <div class="hr"></div>
 
         @yield('content')
@@ -85,7 +79,19 @@
             <div class="hr"></div>
             <p class="center muted" style="margin: 0;">{{ $hotel->receipt_footer }}</p>
         @endif
-        <p class="center muted" style="margin: 8px 0 0; font-size: 9px;">Dicetak {{ tanggal_jam(now()) }}</p>
+        <p class="center muted" style="margin: 8px 0 0; font-size: 8px;">Dicetak {{ tanggal_jam(now()) }}</p>
     </div>
+    @unless ($pdf)
+        <script>
+            function setThermalPaperSize() {
+                const sheet = document.getElementById('thermal-sheet');
+                const height = Math.min(5080, Math.ceil(sheet.getBoundingClientRect().height * 25.4 / 96) + 1);
+                document.getElementById('thermal-page-size').textContent = '@page { size: 58mm ' + height + 'mm; margin: 0; }';
+            }
+            window.addEventListener('load', setThermalPaperSize);
+            window.addEventListener('beforeprint', setThermalPaperSize);
+            document.fonts?.ready.then(setThermalPaperSize);
+        </script>
+    @endunless
 </body>
 </html>

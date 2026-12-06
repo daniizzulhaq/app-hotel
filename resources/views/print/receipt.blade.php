@@ -1,5 +1,5 @@
 {{-- Bukti cekin (menginap) / tiket transit --}}
-@extends('print.layout', ['narrow' => $stay->isTransit(), 'backUrl' => $stay->isTransit() ? route('transits.index') : route('dashboard')])
+@extends('print.layout', ['backUrl' => $stay->isTransit() ? route('transits.index') : route('dashboard')])
 
 @section('title', ($stay->isTransit() ? 'Tiket Transit ' : 'Bukti Cekin ').$stay->code)
 
@@ -8,7 +8,7 @@
     <p class="center" style="margin: 0 0 10px;"><span class="badge {{ $stay->isTransit() ? 'badge-transit' : '' }}">{{ $stay->code }}</span> @if ($bill['due'] === 0)<span class="stamp">LUNAS</span>@endif</p>
 
     <table class="meta">
-        <tr><td class="muted" style="width: 42%;">Tamu</td><td class="bold">{{ $stay->guest->name }}</td></tr>
+        <tr><td class="muted">Tamu</td><td class="bold">{{ $stay->guest->name }}</td></tr>
         @if ($stay->guest->phone)<tr><td class="muted">No. HP</td><td>{{ $stay->guest->phone }}</td></tr>@endif
         @if ($stay->guest->id_type)<tr><td class="muted">Identitas</td><td>{{ $stay->guest->id_type->value }} {{ $stay->guest->id_number }}</td></tr>@endif
         <tr><td class="muted">Kamar</td><td class="bold">{{ $stay->room->number }} ({{ $stay->room->roomType->name }})</td></tr>
@@ -20,7 +20,7 @@
 
     <div class="hr"></div>
     <table class="totals">
-        <tr><td>{{ $stay->isTransit() ? 'Harga sewa' : 'Harga kamar' }}</td><td class="right">{{ rupiah($stay->room_price) }}</td></tr>
+        <tr><td>{{ $stay->isTransit() ? 'Harga sewa' : 'Harga kamar' }}@unless ($stay->isTransit())<br>{{ $stay->duration }} malam × {{ rupiah($stay->nightlyRate()) }}@endunless</td><td class="right">{{ rupiah($stay->room_price) }}</td></tr>
         @foreach ($stay->services as $item)
             <tr><td>{{ $item->service->name }} × {{ $item->qty }}</td><td class="right">{{ rupiah($item->subtotal) }}</td></tr>
         @endforeach
@@ -28,8 +28,8 @@
             <tr><td>Perpanjangan cekout {{ $stay->checkout_extension_hours }} jam</td><td class="right">{{ rupiah($stay->checkout_extension_fee) }}</td></tr>
         @endif
         @unless ($stay->isTransit())
-            <tr><td>Pajak</td><td class="right">{{ rupiah($stay->tax) }}</td></tr>
-            <tr><td>Service</td><td class="right">{{ rupiah($stay->service_charge) }}</td></tr>
+            @if ($stay->tax > 0)<tr><td>Pajak</td><td class="right">{{ rupiah($stay->tax) }}</td></tr>@endif
+            @if ($stay->service_charge > 0)<tr><td>Service</td><td class="right">{{ rupiah($stay->service_charge) }}</td></tr>@endif
             @if ($stay->discount_amount)<tr><td>Diskon</td><td class="right">− {{ rupiah($stay->discount_amount) }}</td></tr>@endif
             <tr class="grand"><td>Total estimasi</td><td class="right">{{ rupiah($stay->total) }}</td></tr>
         @endunless

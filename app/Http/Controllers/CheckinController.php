@@ -54,8 +54,6 @@ class CheckinController extends Controller
             'guest' => $guest,
             'guestSaved' => $guest && $request->query('step') === 'rooms',
             'services' => Service::query()->active()->orderBy('name')->get(['id', 'name', 'price']),
-            'taxPercent' => $setting->tax_percent,
-            'servicePercent' => $setting->service_percent,
             'extensionRate' => $setting->late_fee_per_hour,
             'checkoutTime' => $setting->checkoutHour(),
             'today' => today()->toDateString(),

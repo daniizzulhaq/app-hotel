@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class CheckinRequest extends FormRequest
 {
@@ -20,10 +21,13 @@ class CheckinRequest extends FormRequest
             'room_id' => ['required_without:room_ids', 'nullable', 'integer', Rule::exists('rooms', 'id')],
             'room_ids' => ['required_without:room_id', 'array', 'min:1'],
             'room_ids.*' => ['required', 'integer', 'distinct', Rule::exists('rooms', 'id')],
+            'room_rates' => ['sometimes', 'array'],
+            'room_rates.*' => ['required', 'integer', 'min:0', 'max:1000000000'],
             'guest_id' => ['required', 'integer', Rule::exists('guests', 'id')],
             'nights' => ['required', 'integer', 'min:1', 'max:60'],
             'checkin_time' => ['nullable', 'date_format:H:i'],
             'checkout_time' => ['nullable', 'date_format:H:i', 'after_or_equal:12:00'],
+            'checkout_extension_fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'discount_type' => ['nullable', Rule::in(['nominal', 'persen'])],
             'discount_value' => ['nullable', 'numeric', 'min:0', 'max:1000000000', 'decimal:0,2'],
             'paid_in_full' => ['sometimes', 'boolean'],
@@ -42,7 +46,24 @@ class CheckinRequest extends FormRequest
             'guest_id' => 'tamu', 'nights' => 'jumlah malam', 'checkin_time' => 'jam masuk', 'checkout_time' => 'jam cekout',
             'services' => 'layanan tambahan', 'services.*.service_id' => 'layanan tambahan', 'services.*.qty' => 'jumlah layanan',
             'discount_type' => 'jenis diskon', 'discount_value' => 'diskon', 'paid_in_full' => 'pelunasan',
+            'room_rates.*' => 'harga kamar per malam',
+            'checkout_extension_fee' => 'biaya undur cekout per kamar',
         ];
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            $ids = array_map('strval', $this->input('room_ids', [$this->input('room_id')]));
+            foreach (array_keys($this->input('room_rates', [])) as $id) {
+                if (! in_array((string) $id, $ids, true)) {
+                    $validator->errors()->add('room_rates', 'Harga khusus hanya boleh diisi untuk kamar yang dipilih.');
+                }
+            }
+        }];
     }
 
     public function messages(): array

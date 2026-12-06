@@ -63,8 +63,9 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   mencatatnya ke Buku Tamu sebelum kamar dipilih. Tidak ada batas jumlah pilihan kamar selain ketersediaan.
 - **Menginap:** tanggal dan jam cekin otomatis mengikuti waktu server. Cekout standar pukul 12.00;
   tanggal bisa dimundurkan, dan tambahan jam dikenai tarif per jam per kamar dari Pengaturan,
-  dibulatkan ke atas. Pajak & service dihitung dari kamar + layanan + perpanjangan + denda,
-  kemudian diskon mengurangi total. Jam perpanjangan yang sudah dibayar tidak ditagih dua kali.
+  dibulatkan ke atas. Harga kamar dan biaya undur cekout dapat diisi khusus per reservasi;
+  harga master tetap. Total terdiri dari kamar + layanan + perpanjangan + denda, dikurangi diskon,
+  tanpa pajak dan service. Jam perpanjangan yang sudah dibayar tidak ditagih dua kali.
 - **Transit:** dibayar di depan, pakai paket jam atau jam manual × harga per jam. Lewat waktu kena
   `jam tambahan × harga jam tambahan` (dibulatkan ke atas). Harga transit final, tanpa pajak/service.
   Transit bisa diperpanjang atau diubah ke menginap; uang transit yang sudah dibayar menjadi DP.
@@ -73,6 +74,8 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
 - **Kas otomatis:** setiap pembayaran tercatat di `cash_transactions` dengan kategori Menginap, Transit,
   Layanan, atau DP Booking. Transaksi otomatis tidak bisa diubah/dihapus dari menu Keuangan.
 - **Kode transaksi:** `BK-YYYYMMDD-0001` (booking) dan `ST-YYYYMMDD-0001` (stay).
+- **Cetak transaksi:** invoice, invoice gabungan, dan bukti cekin memakai kertas termal 58 mm.
+  PDF mengikuti panjang isi struk. Saat mencetak gunakan kertas 58 mm, skala 100%, tanpa header/footer browser.
 
 ## 5. Penjadwal (scheduler)
 

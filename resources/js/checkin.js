@@ -49,6 +49,7 @@ Alpine.data('reservation', options => ({
     errors: options.validationErrors || {},
     savingGuest: false,
     submitting: false,
+    editingRates: {},
     extensionEnabled: options.checkoutTime > '12:00',
     clockTimer: null,
     clockOffset: 0,
@@ -88,25 +89,38 @@ Alpine.data('reservation', options => ({
     },
     get selectedRooms() { return this.rooms.filter(room => this.roomIds.includes(String(room.id))); },
     get firstRoom() { return this.selectedRooms[0]; },
+    roomRate(room) { return this.roomRates[room.id] === undefined ? room.price_per_night : Number(this.roomRates[room.id]) || 0; },
+    editRoomRate(room) {
+        if (this.roomRates[room.id] === undefined) this.roomRates[room.id] = room.price_per_night;
+        this.editingRates[room.id] = true;
+        this.$nextTick(() => document.getElementById('room-rate-' + room.id)?.focus());
+    },
+    resetRoomRate(room) { delete this.roomRates[room.id]; delete this.editingRates[room.id]; },
+    get validRoomRates() {
+        return this.selectedRooms.every(room => this.roomRates[room.id] === undefined || (
+            this.roomRates[room.id] !== '' && Number.isInteger(Number(this.roomRates[room.id]))
+            && Number(this.roomRates[room.id]) >= 0 && Number(this.roomRates[room.id]) <= 1000000000
+        ));
+    },
     get safeNights() { return Math.min(60, Math.max(1, Number(this.nights) || 1)); },
     get selectedServices() {
         return this.serviceItems.map(item => ({ ...item, service: this.services.find(service => String(service.id) === String(item.service_id)) }))
             .filter(item => item.service);
     },
     get servicesTotal() { return this.selectedServices.reduce((sum, item) => sum + item.service.price * (Number(item.qty) || 0), 0); },
-    get roomPrice() { return this.selectedRooms.reduce((sum, room) => sum + room.price_per_night * this.safeNights, 0); },
+    get roomPrice() { return this.selectedRooms.reduce((sum, room) => sum + this.roomRate(room) * this.safeNights, 0); },
     get extensionHours() {
         if (!this.extensionEnabled || !this.checkoutTime) return 0;
         const [hour, minute] = this.checkoutTime.split(':').map(Number);
         return Math.max(0, Math.ceil((hour * 60 + minute - 720) / 60));
     },
-    get extensionFeePerRoom() { return this.extensionHours * this.extensionRate; },
+    get hasCustomExtensionFee() { return this.customExtensionFee !== '' && this.customExtensionFee !== null; },
+    get extensionFeePerRoom() {
+        if (!this.extensionEnabled) return 0;
+        return this.hasCustomExtensionFee ? Math.max(0, Number(this.customExtensionFee) || 0) : this.extensionHours * this.extensionRate;
+    },
     get extensionTotal() { return this.extensionFeePerRoom * this.selectedRooms.length; },
-    roomBase(room, index) { return room.price_per_night * this.safeNights + this.extensionFeePerRoom + (index === 0 ? this.servicesTotal : 0); },
-    charge(percent) { return this.selectedRooms.reduce((sum, room, index) => sum + Math.round(this.roomBase(room, index) * percent / 100), 0); },
-    get tax() { return this.charge(this.taxPercent); },
-    get serviceCharge() { return this.charge(this.servicePercent); },
-    get grossTotal() { return this.roomPrice + this.servicesTotal + this.extensionTotal + this.tax + this.serviceCharge; },
+    get grossTotal() { return this.roomPrice + this.servicesTotal + this.extensionTotal; },
     get discountAmount() {
         const value = Number(this.discountValue) || 0;
         return Math.round(this.discountType === 'persen' ? this.grossTotal * value / 100 : value);
@@ -131,7 +145,10 @@ Alpine.data('reservation', options => ({
     },
     get validDetails() {
         return this.guestSaved && this.selectedRooms.length > 0 && Number.isInteger(Number(this.nights)) && this.nights >= 1 && this.nights <= 60
-            && this.checkoutTime >= '12:00' && (!this.extensionEnabled || (this.extensionHours > 0 && this.extensionRate > 0))
+            && this.validRoomRates && this.checkoutTime >= '12:00'
+            && (!this.extensionEnabled || (this.extensionHours > 0 && (this.hasCustomExtensionFee
+                ? Number.isInteger(Number(this.customExtensionFee)) && Number(this.customExtensionFee) >= 0 && Number(this.customExtensionFee) <= 1000000000
+                : this.extensionRate > 0)))
             && this.selectedServices.length === this.serviceItems.length
             && this.serviceItems.every(item => Number.isInteger(Number(item.qty)) && item.qty >= 1 && item.qty <= 1000);
     },
@@ -148,7 +165,9 @@ Alpine.data('reservation', options => ({
         const fields = new FormData(event.target);
         const payload = {
             guest_id: this.form.guest_id, room_ids: this.roomIds, nights: this.nights,
+            room_rates: Object.fromEntries(this.selectedRooms.filter(room => this.roomRates[room.id] !== undefined).map(room => [room.id, this.roomRates[room.id]])),
             automatic_checkin: true, checkout_time: this.extensionEnabled ? this.checkoutTime : '12:00',
+            checkout_extension_fee: this.extensionEnabled && this.hasCustomExtensionFee ? Number(this.customExtensionFee) : null,
             services: this.serviceItems.map(item => ({ service_id: item.service_id, qty: item.qty })),
             discount_type: this.discountType, discount_value: this.discountValue || 0,
             paid_in_full: this.paidInFull, payment_amount: this.payAmount,

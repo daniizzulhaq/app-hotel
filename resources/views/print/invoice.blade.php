@@ -1,5 +1,5 @@
-{{-- Invoice menginap (A5) / struk transit (80 mm) --}}
-@extends('print.layout', ['narrow' => $stay->isTransit(), 'backUrl' => route('history.show', $stay)])
+{{-- Invoice menginap dan transit: termal 58 mm. --}}
+@extends('print.layout', ['backUrl' => route('history.show', $stay)])
 
 @section('title', ($stay->isTransit() ? 'Struk ' : 'Invoice ').$stay->code)
 
@@ -8,21 +8,19 @@
 @endsection
 
 @section('content')
-    <table>
-        <tr>
-            <td><h2>{{ $stay->isTransit() ? 'STRUK TRANSIT' : 'INVOICE' }}</h2><span class="badge {{ $stay->isTransit() ? 'badge-transit' : '' }}">{{ $stay->code }}</span></td>
-            <td class="right">
-                @if ($bill['due'] === 0)
-                    <span class="stamp">LUNAS</span>
-                @elseif ($stay->status === \App\Enums\StayStatus::Aktif)
-                    <span class="muted">(belum cekout)</span>
-                @endif
-            </td>
-        </tr>
-    </table>
+    <div class="center document-heading">
+        <h2>{{ $stay->isTransit() ? 'STRUK TRANSIT' : 'INVOICE' }}</h2>
+        <p class="document-code">{{ $stay->code }}</p>
+        @if ($bill['due'] === 0)
+            <span class="stamp">LUNAS</span>
+        @elseif ($stay->status === \App\Enums\StayStatus::Aktif)
+            <span class="muted">(belum cekout)</span>
+        @endif
+    </div>
 
     <table class="meta" style="margin-top: 8px;">
-        <tr><td class="muted" style="width: 38%;">Tamu</td><td class="bold">{{ $stay->guest->name }}{{ $stay->guest->phone ? ' · '.$stay->guest->phone : '' }}</td></tr>
+        <tr><td class="muted">Tamu</td><td class="bold">{{ $stay->guest->name }}</td></tr>
+        @if ($stay->guest->phone)<tr><td class="muted">No. HP</td><td>{{ $stay->guest->phone }}</td></tr>@endif
         <tr><td class="muted">Kamar</td><td>{{ $stay->room->number }} ({{ $stay->room->roomType->name }})</td></tr>
         <tr><td class="muted">Cekin</td><td>{{ tanggal_jam($stay->checked_in_at) }}</td></tr>
         <tr><td class="muted">Cekout</td><td>{{ $stay->checked_out_at ? tanggal_jam($stay->checked_out_at) : 'Jadwal '.tanggal_jam($stay->planned_checkout_at) }}</td></tr>
@@ -37,7 +35,7 @@
                     @if ($stay->isTransit())
                         Sewa transit {{ $stay->duration }} jam{{ $stay->transitPackage ? ' (Paket '.$stay->transitPackage->name.')' : '' }}
                     @else
-                        Kamar {{ $stay->duration }} malam × {{ rupiah($stay->room->roomType->price_per_night) }}
+                        Kamar {{ $stay->duration }} malam × {{ rupiah($stay->nightlyRate()) }}
                     @endif
                 </td>
                 <td class="right">{{ rupiah($bill['room_price']) }}</td>
@@ -60,8 +58,8 @@
     <table class="totals" style="margin-top: 6px;">
         @unless ($stay->isTransit())
             <tr><td>Subtotal</td><td class="right">{{ rupiah($bill['total'] + $bill['discount_amount'] - $bill['tax'] - $bill['service_charge']) }}</td></tr>
-            <tr><td>Pajak</td><td class="right">{{ rupiah($bill['tax']) }}</td></tr>
-            <tr><td>Service</td><td class="right">{{ rupiah($bill['service_charge']) }}</td></tr>
+            @if ($bill['tax'] > 0)<tr><td>Pajak</td><td class="right">{{ rupiah($bill['tax']) }}</td></tr>@endif
+            @if ($bill['service_charge'] > 0)<tr><td>Service</td><td class="right">{{ rupiah($bill['service_charge']) }}</td></tr>@endif
         @endunless
         @if ($bill['discount_amount'] > 0)
             <tr><td>Diskon</td><td class="right">− {{ rupiah($bill['discount_amount']) }}</td></tr>

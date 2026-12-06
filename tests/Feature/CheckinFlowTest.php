@@ -90,20 +90,20 @@ class CheckinFlowTest extends TestCase
         $this->post(route('checkins.store'), [
             'guest_id' => $this->guest()->id, 'room_ids' => [$this->room('201')->id, $this->room('101')->id],
             'nights' => 1, 'services' => [['service_id' => $service->id, 'qty' => 2]],
-            'payment_method' => 'tunai', 'payment_amount' => 943000, 'received' => 1000000,
-        ])->assertSessionHasNoErrors()->assertSessionHas('success', fn ($message) => str_contains($message, 'Kembalian: Rp 57.000'));
+            'payment_method' => 'tunai', 'payment_amount' => 820000, 'received' => 1000000,
+        ])->assertSessionHasNoErrors()->assertSessionHas('success', fn ($message) => str_contains($message, 'Kembalian: Rp 180.000'));
 
         $this->assertDatabaseCount('stays', 2);
         $this->assertDatabaseCount('stay_services', 1);
-        $this->assertSame(943000, (int) Stay::query()->sum('total'));
-        $this->assertSame(943000, (int) Stay::query()->sum('down_payment'));
+        $this->assertSame(820000, (int) Stay::query()->sum('total'));
+        $this->assertSame(820000, (int) Stay::query()->sum('down_payment'));
         $this->assertSame(70000, (int) CashTransaction::query()->where('category', 'Layanan')->sum('amount'));
 
         foreach (Stay::query()->get() as $stay) {
-            $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('Sarapan × 2')->assertSee('Rp 943.000')->assertSee('LUNAS');
+            $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('Sarapan × 2')->assertSee('Rp 820.000')->assertSee('LUNAS');
             $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
         }
-        $this->assertSame(943000, (int) CashTransaction::query()->sum('amount'));
+        $this->assertSame(820000, (int) CashTransaction::query()->sum('amount'));
         $this->assertSame(70000, (int) CashTransaction::query()->where('category', 'Layanan')->sum('amount'));
     }
 
@@ -113,13 +113,13 @@ class CheckinFlowTest extends TestCase
         $this->post(route('checkins.store'), [
             'guest_id' => $this->guest()->id, 'room_id' => $this->room('101')->id, 'nights' => 1,
             'services' => [['service_id' => $service->id, 'qty' => 2]],
-            'payment_method' => 'qris', 'payment_amount' => 400000,
+            'payment_method' => 'qris', 'payment_amount' => 350000,
         ])->assertSessionHas('success');
         $stay = Stay::query()->firstOrFail();
-        $this->assertSame(425500, $stay->total);
+        $this->assertSame(370000, $stay->total);
         $this->post(route('stay-services.store'), ['stay_id' => $stay->id, 'service_id' => $service->id, 'qty' => 1])->assertSessionHas('success');
         $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
-        $this->assertSame(465750, (int) CashTransaction::query()->sum('amount'));
+        $this->assertSame(405000, (int) CashTransaction::query()->sum('amount'));
         $this->assertSame(105000, (int) CashTransaction::query()->where('category', 'Layanan')->sum('amount'));
     }
 

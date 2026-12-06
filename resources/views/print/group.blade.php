@@ -1,4 +1,4 @@
-@extends('print.layout', ['narrow' => false, 'backUrl' => route('guests.show', $stay->guest_id)])
+@extends('print.layout', ['backUrl' => route('guests.show', $stay->guest_id)])
 
 @section('title', ($receipt ? 'Bukti Cekin ' : 'Invoice ').$stay->code)
 
@@ -8,10 +8,13 @@
 @endsection
 
 @section('content')
-    <h2>{{ $receipt ? 'BUKTI CEKIN' : 'INVOICE' }} · {{ $entries->count() }} KAMAR</h2>
-    <p><span class="badge">{{ $stay->code }}</span> @if ($bill['due'] === 0)<span class="stamp">LUNAS</span>@endif</p>
+    <div class="center document-heading">
+        <h2>{{ $receipt ? 'BUKTI CEKIN' : 'INVOICE' }} · {{ $entries->count() }} KAMAR</h2>
+        <p class="document-code">{{ $stay->code }}</p>
+        @if ($bill['due'] === 0)<span class="stamp">LUNAS</span>@endif
+    </div>
     <table class="meta">
-        <tr><td class="muted" style="width: 30%;">Tamu</td><td class="bold">{{ $stay->guest->name }}</td></tr>
+        <tr><td class="muted">Tamu</td><td class="bold">{{ $stay->guest->name }}</td></tr>
         @if ($stay->guest->phone)<tr><td class="muted">No. HP</td><td>{{ $stay->guest->phone }}</td></tr>@endif
         <tr><td class="muted">Kamar</td><td>{{ $entries->map(fn ($entry) => $entry['stay']->room->number)->join(', ') }}</td></tr>
     </table>
@@ -20,12 +23,12 @@
         <div class="hr"></div>
         <p class="bold">Kamar {{ $roomStay->room->number }} · {{ $roomStay->room->roomType->name }}</p>
         <table class="meta">
-            <tr><td class="muted" style="width: 30%;">Jenis / durasi</td><td>{{ $roomStay->isTransit() ? 'Transit' : 'Full Day' }} · {{ $roomStay->duration }} {{ $roomStay->type->unit() }}</td></tr>
+            <tr><td class="muted">Durasi</td><td>{{ $roomStay->isTransit() ? 'Transit' : 'Full Day' }} · {{ $roomStay->duration }} {{ $roomStay->type->unit() }}</td></tr>
             <tr><td class="muted">Cekin</td><td>{{ tanggal_jam($roomStay->checked_in_at) }}</td></tr>
             <tr><td class="muted">{{ $roomStay->checked_out_at ? 'Cekout' : 'Jadwal cekout' }}</td><td>{{ tanggal_jam($roomStay->checked_out_at ?? $roomStay->planned_checkout_at) }}</td></tr>
         </table>
         <table class="items">
-            <tr><td>Harga kamar</td><td class="right">{{ rupiah($roomBill['room_price']) }}</td></tr>
+            <tr><td>{{ $roomStay->isTransit() ? 'Harga sewa' : 'Harga kamar' }}<br>{{ $roomStay->duration }} {{ $roomStay->type->unit() }}@unless ($roomStay->isTransit()) × {{ rupiah($roomStay->nightlyRate()) }}@endunless</td><td class="right">{{ rupiah($roomBill['room_price']) }}</td></tr>
             @foreach ($roomStay->services as $item)
                 <tr><td>{{ $item->service->name }} × {{ $item->qty }}</td><td class="right">{{ rupiah($item->subtotal) }}</td></tr>
             @endforeach

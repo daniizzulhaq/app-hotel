@@ -16,8 +16,8 @@ class HotelSettingSeeder extends Seeder
             'checkin_time' => '14:00',
             'checkout_time' => '12:00',
             'late_fee_per_hour' => 25000,
-            'tax_percent' => 10,
-            'service_percent' => 5,
+            'tax_percent' => 0,
+            'service_percent' => 0,
             'transit_warning_minutes' => 15,
             'receipt_footer' => 'Terima kasih atas kunjungan Anda. Semoga perjalanan Anda menyenangkan!',
         ]);
