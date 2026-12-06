@@ -2,7 +2,7 @@
     Metode bayar + uang diterima + kembalian (tunai).
     $amount = ekspresi Alpine jumlah yang harus dibayar (dievaluasi di scope induk), mis. "total" atau "1500000".
 --}}
-@props(['methods', 'amount' => '0', 'label' => 'Metode Pembayaran'])
+@props(['methods', 'amount' => '0', 'label' => 'Metode Pembayaran', 'step' => 1000])
 <div x-data="{ method: '{{ old('payment_method', 'tunai') }}', received: '{{ old('received') }}' }" {{ $attributes->merge(['class' => 'space-y-4']) }}>
     <div>
         <x-input-label :value="$label" />
@@ -22,7 +22,7 @@
             <x-input-label for="received" value="Uang diterima" />
             <div class="relative">
                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-slate-500">Rp</span>
-                <input id="received" type="number" name="received" min="0" step="1000" inputmode="numeric" x-model="received"
+                <input id="received" type="number" name="received" min="0" step="{{ $step }}" inputmode="numeric" x-model="received"
                        class="form-input pl-11" placeholder="Kosongkan bila uang pas" :disabled="method !== 'tunai'">
             </div>
             <x-input-error :messages="$errors->get('received')" />

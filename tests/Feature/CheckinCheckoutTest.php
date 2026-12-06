@@ -120,13 +120,13 @@ class CheckinCheckoutTest extends TestCase
         $this->actingAs($this->resepsionis)->get("/stay/{$stay->id}/bukti-cekin")
             ->assertSee('Cekout paling lambat')->assertSee('jam 12:00')->assertSee('Rp 25.000/jam');
 
-        // Jam cekout diubah di Pengaturan → jadwal cekin berikutnya ikut.
+        // Cekout tetap pukul 12.00 meskipun data pengaturan lama berisi jam lain.
         HotelSetting::query()->update(['checkout_time' => '11:00:00']);
         Once::flush();
         $this->actingAs($this->resepsionis)->post('/cekin', [
             'room_id' => $this->room('102')->id, 'guest_id' => $this->guest()->id, 'nights' => 1, 'payment_method' => 'tunai',
         ]);
-        $this->assertSame('11:00', Stay::query()->latest('id')->first()->planned_checkout_at->format('H:i'));
+        $this->assertSame('12:00', Stay::query()->latest('id')->first()->planned_checkout_at->format('H:i'));
     }
 
     public function test_receptionist_can_set_custom_checkin_and_checkout_time(): void
@@ -196,7 +196,7 @@ class CheckinCheckoutTest extends TestCase
         // Jadwal di masa lalu ditolak.
         $this->actingAs($this->resepsionis)->patch("/stay/{$stay->id}/jadwal", [
             'checkout_date' => today()->toDateString(), 'checkout_time' => '10:00',
-        ])->assertSessionHas('error');
+        ])->assertSessionHasErrors('checkout_time');
     }
 
     public function test_down_payment_cannot_exceed_total(): void

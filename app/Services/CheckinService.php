@@ -45,7 +45,7 @@ class CheckinService
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights);
 
             $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, $servicesTotal);
+            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, $servicesTotal, $planned->format('H:i'), (int) ($data['discount_amount'] ?? 0));
             $paid = (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($paid, $estimate['total']);
 
@@ -61,6 +61,9 @@ class CheckinService
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
+                'checkout_extension_hours' => $estimate['checkout_extension_hours'],
+                'checkout_extension_fee' => $estimate['checkout_extension_fee'],
+                'discount_amount' => $estimate['discount_amount'],
                 'tax' => $estimate['tax'],
                 'service_charge' => $estimate['service_charge'],
                 'total' => $estimate['total'],
@@ -114,7 +117,7 @@ class CheckinService
 
             $nights = max(1, (int) today()->diffInDays($booking->check_out_date));
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights, $booking->id);
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights);
+            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, 0, $planned->format('H:i'));
             $extra = (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($booking->down_payment + $extra, $estimate['total']);
 
@@ -131,6 +134,8 @@ class CheckinService
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
+                'checkout_extension_hours' => $estimate['checkout_extension_hours'],
+                'checkout_extension_fee' => $estimate['checkout_extension_fee'],
                 'tax' => $estimate['tax'],
                 'service_charge' => $estimate['service_charge'],
                 'total' => $estimate['total'],
@@ -175,13 +180,17 @@ class CheckinService
 
             $this->assertScheduleFree($room, $stay->checked_in_at, $planned, $stay->booking_id);
 
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, (int) $stay->services()->sum('subtotal'));
+            $estimate = $this->billing->estimateMenginap(
+                $room->roomType, $nights, (int) $stay->services()->sum('subtotal'), $time, $stay->discount_amount,
+            );
             $this->assertNotOverpaid($stay->down_payment, $estimate['total']);
 
             $stay->update([
                 'planned_checkout_at' => $planned,
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
+                'checkout_extension_hours' => $estimate['checkout_extension_hours'],
+                'checkout_extension_fee' => $estimate['checkout_extension_fee'],
                 'tax' => $estimate['tax'],
                 'service_charge' => $estimate['service_charge'],
                 'total' => $estimate['total'],
@@ -192,8 +201,8 @@ class CheckinService
     }
 
     /**
-     * Tentukan jam masuk & jadwal cekout. Default: jam sekarang & jam cekout Pengaturan;
-     * resepsionis boleh mengisi sendiri lewat field checkin_time / checkout_time.
+     * Tentukan jam masuk & jadwal cekout. Default: jam sekarang & cekout pukul 12.00.
+     * Reservasi otomatis selalu memakai waktu server; tambahan jam cekout dikenai biaya.
      *
      * @return array{0: Carbon, 1: Carbon}
      */
@@ -201,7 +210,7 @@ class CheckinService
     {
         $checkedInAt = now();
 
-        if (! empty($data['checkin_time'])) {
+        if (empty($data['automatic_checkin']) && ! empty($data['checkin_time'])) {
             $checkedInAt = today()->setTimeFromTimeString($data['checkin_time']);
 
             if ($checkedInAt->greaterThan(now())) {

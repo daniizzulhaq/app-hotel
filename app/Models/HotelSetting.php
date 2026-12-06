@@ -55,6 +55,6 @@ class HotelSetting extends Model
     /** Jam cekout standar (batas paling lambat), format "12:00". */
     public function checkoutHour(): string
     {
-        return substr((string) $this->checkout_time, 0, 5);
+        return '12:00';
     }
 }

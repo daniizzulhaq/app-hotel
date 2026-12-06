@@ -40,13 +40,20 @@ class GroupCheckinService
                     $hours = ($data['mode'] === 'manual') ? (int) $data['hours'] : null;
                     $price = $this->billing->transitPrice($room->roomType, $packageId, $hours)['price'];
                 } else {
-                    $price = $this->billing->estimateMenginap($room->roomType, (int) $data['nights'], $room->id === $serviceRoomId ? $servicesTotal : 0)['total'];
+                    $price = $this->billing->estimateMenginap(
+                        $room->roomType, (int) $data['nights'],
+                        $room->id === $serviceRoomId ? $servicesTotal : 0,
+                        $data['checkout_time'] ?? '12:00',
+                    )['total'];
                 }
 
                 return [$room->id => $price];
             });
             $total = (int) $prices->sum();
-            $paid = $transit ? $total : (int) ($data['payment_amount'] ?? 0);
+            $discount = $transit ? 0 : $this->billing->discount($total, $data['discount_type'] ?? 'nominal', (float) ($data['discount_value'] ?? 0));
+            $grossTotal = $total;
+            $total -= $discount;
+            $paid = $transit || ! empty($data['paid_in_full']) ? $total : (int) ($data['payment_amount'] ?? 0);
             if ($paid > $total) {
                 throw new BusinessException('Pembayaran melebihi total tagihan ('.rupiah($total).').');
             }
@@ -54,10 +61,17 @@ class GroupCheckinService
             $change = $this->payments->change($method, $paid, isset($data['received']) ? (int) $data['received'] : null);
             $group = $rooms->count() > 1 ? (string) Str::uuid() : null;
             $first = null;
+            $cumulativeGross = 0;
+            $allocatedDiscount = 0;
             foreach ($rooms as $room) {
-                $allocation = min($paid, $prices[$room->id]);
+                $cumulativeGross += $prices[$room->id];
+                $cumulativeDiscount = $grossTotal > 0 ? (int) round($discount * $cumulativeGross / $grossTotal) : 0;
+                $roomDiscount = $cumulativeDiscount - $allocatedDiscount;
+                $allocatedDiscount = $cumulativeDiscount;
+                $allocation = min($paid, $prices[$room->id] - $roomDiscount);
                 $roomData = array_replace($data, [
                     'room_id' => $room->id,
+                    'discount_amount' => $roomDiscount,
                     'payment_amount' => $allocation,
                     'received' => $transit ? $prices[$room->id] : $allocation,
                     'transit_package_id' => $data['packages'][$room->id] ?? $data['transit_package_id'] ?? null,

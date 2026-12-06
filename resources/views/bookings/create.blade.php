@@ -1,6 +1,7 @@
 <x-app-layout title="Booking Baru">
     {{-- Langkah 1: tanggal --}}
     <form method="GET" action="{{ route('bookings.create') }}" class="card mb-6 flex flex-wrap items-end gap-3 p-5">
+        <input type="hidden" name="scheduled" value="1">
         <div>
             <x-input-label for="ci" value="Tanggal masuk" />
             <input id="ci" type="date" name="check_in_date" value="{{ $from }}" min="{{ today()->toDateString() }}" class="form-input" required>

@@ -43,6 +43,8 @@
                     @if ($stay->late_fee)<div class="flex justify-between py-2"><dt>Denda telat</dt><dd class="tabular-nums">{{ rupiah($stay->late_fee) }}</dd></div>@endif
                     @if ($stay->tax)<div class="flex justify-between py-2"><dt>Pajak</dt><dd class="tabular-nums">{{ rupiah($stay->tax) }}</dd></div>@endif
                     @if ($stay->service_charge)<div class="flex justify-between py-2"><dt>Service</dt><dd class="tabular-nums">{{ rupiah($stay->service_charge) }}</dd></div>@endif
+                    @if ($stay->checkout_extension_fee)<div class="flex justify-between py-2"><dt>Perpanjangan cekout {{ $stay->checkout_extension_hours }} jam</dt><dd class="tabular-nums">{{ rupiah($stay->checkout_extension_fee) }}</dd></div>@endif
+                    @if ($stay->discount_amount)<div class="flex justify-between py-2 text-emerald-700"><dt>Diskon</dt><dd class="tabular-nums">− {{ rupiah($stay->discount_amount) }}</dd></div>@endif
                     <div class="flex justify-between py-2 text-base font-bold"><dt>Total{{ $stay->status === \App\Enums\StayStatus::Aktif ? ' (estimasi)' : '' }}</dt><dd class="tabular-nums">{{ rupiah($stay->total) }}</dd></div>
                 </dl>
             </section>

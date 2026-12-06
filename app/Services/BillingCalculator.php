@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * Semua perhitungan tagihan ada di sini (tanpa menyimpan ke database).
  *
  * Aturan:
- * - Menginap: kamar (harga/malam × malam) + layanan + denda telat, lalu pajak & service
- *   dihitung dari jumlah tersebut. Denda telat = jam telat (dibulatkan ke atas) × denda/jam.
+ * - Menginap: kamar + layanan + perpanjangan cekout + denda, lalu pajak & service,
+ *   kemudian dikurangi diskon. Perpanjangan yang sudah dibayar tidak ditagih ulang.
  * - Transit: harga paket/jam sudah final (tanpa pajak & service). Lewat waktu dikenai
  *   jam tambahan = ceil(menit lewat ÷ 60) × harga jam tambahan tipe kamar.
  */
@@ -37,21 +37,59 @@ class BillingCalculator
         return ['tax' => $tax, 'service_charge' => $service, 'total' => $base + $tax + $service];
     }
 
-    public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0): array
+    public function estimateMenginap(RoomType $type, int $nights, int $servicesTotal = 0, string $checkoutTime = '12:00', int $discount = 0): array
     {
         $roomPrice = $type->price_per_night * $nights;
+        $extension = $this->checkoutExtension($checkoutTime);
+        $charges = $this->charges($roomPrice + $servicesTotal + $extension['checkout_extension_fee']);
 
-        return ['room_price' => $roomPrice] + $this->charges($roomPrice + $servicesTotal);
+        if ($discount < 0 || $discount > $charges['total']) {
+            throw new BusinessException('Diskon tidak boleh melebihi total tagihan.');
+        }
+
+        return ['room_price' => $roomPrice, 'discount_amount' => $discount, 'gross_total' => $charges['total']]
+            + $extension + array_replace($charges, ['total' => $charges['total'] - $discount]);
+    }
+
+    public function checkoutExtension(string $time): array
+    {
+        [$hour, $minute] = array_map('intval', explode(':', $time));
+        $minutes = $hour * 60 + $minute - 12 * 60;
+        if ($minutes < 0) {
+            throw new BusinessException('Jam cekout standar adalah 12.00. Perpanjangan hanya bisa setelah jam 12.00.');
+        }
+
+        $hours = (int) ceil($minutes / 60);
+        $rate = $this->settings()->late_fee_per_hour;
+        if ($hours > 0 && $rate <= 0) {
+            throw new BusinessException('Atur tarif perpanjangan cekout di Pengaturan sebelum mengundur jam cekout.');
+        }
+
+        return ['checkout_extension_hours' => $hours, 'checkout_extension_fee' => $hours * $rate];
+    }
+
+    /** Diskon dari total setelah pajak dan service; disimpan sebagai nominal tetap. */
+    public function discount(int $gross, ?string $type, float $value): int
+    {
+        if ($value < 0 || ($type === 'persen' && $value > 100)) {
+            throw new BusinessException('Diskon persen harus antara 0 sampai 100.');
+        }
+        $discount = (int) round($type === 'persen' ? $gross * $value / 100 : $value);
+        if ($discount > $gross) {
+            throw new BusinessException('Diskon tidak boleh melebihi total tagihan.');
+        }
+
+        return $discount;
     }
 
     /**
      * Jadwal cekout menginap: tanggal cekin + N malam, pada jam cekout.
      * $time (format H:i) dipakai bila resepsionis mengisi jam cekout sendiri;
-     * kosong = jam cekout standar dari Pengaturan.
+     * kosong = jam cekout standar pukul 12.00.
      */
     public function plannedCheckout(CarbonInterface $checkedInAt, int $nights, ?string $time = null): Carbon
     {
-        [$h, $m] = array_map('intval', explode(':', substr($time ?: (string) $this->settings()->checkout_time, 0, 5)));
+        [$h, $m] = array_map('intval', explode(':', $time ?: '12:00'));
 
         return Carbon::parse($checkedInAt)->startOfDay()->addDays($nights)->setTime($h, $m);
     }
@@ -109,17 +147,26 @@ class BillingCalculator
                 'total' => $stay->room_price + $servicesTotal + $extraFee,
             ];
         } else {
-            $lateFee = $overHours * $this->settings()->late_fee_per_hour;
+            // Jam perpanjangan yang sudah dibayar tidak ditagih dua kali saat cekout.
+            $extensionMinutes = max(0, $stay->planned_checkout_at->hour * 60 + $stay->planned_checkout_at->minute - 720);
+            $lateHours = $stay->checkout_extension_hours > 0
+                ? max(0, (int) ceil(($extensionMinutes + $overMinutes) / 60) - $stay->checkout_extension_hours)
+                : $overHours;
+            $lateFee = $lateHours * $this->settings()->late_fee_per_hour;
             $bill = [
                 'extra_hours' => 0,
                 'extra_hour_fee' => 0,
-                'late_hours' => $overHours,
+                'late_hours' => $lateHours,
                 'late_fee' => $lateFee,
-            ] + $this->charges($stay->room_price + $servicesTotal + $lateFee);
+            ] + $this->charges($stay->room_price + $servicesTotal + $stay->checkout_extension_fee + $lateFee);
+            $bill['total'] = max(0, $bill['total'] - $stay->discount_amount);
         }
 
         return $bill + [
             'room_price' => $stay->room_price,
+            'checkout_extension_hours' => $stay->checkout_extension_hours,
+            'checkout_extension_fee' => $stay->checkout_extension_fee,
+            'discount_amount' => $stay->discount_amount,
             'services_total' => $servicesTotal,
             'over_minutes' => $overMinutes,
             'paid' => $stay->down_payment,

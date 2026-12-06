@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\RoomStatus;
+use App\Models\HotelSetting;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -48,7 +50,7 @@ class MasterDataTest extends TestCase
         ])->assertRedirect('/master/hotel')->assertSessionHas('success');
 
         $this->assertDatabaseHas('hotel_settings', ['name' => 'Hotel Baru']);
-        Storage::disk('public')->assertExists(\App\Models\HotelSetting::query()->first()->logo);
+        Storage::disk('public')->assertExists(HotelSetting::query()->first()->logo);
     }
 
     public function test_admin_manages_users(): void
@@ -131,7 +133,7 @@ class MasterDataTest extends TestCase
         $this->actingAs($this->admin)->post('/master/layanan', ['name' => 'Pijat', 'price' => 120000, 'is_active' => '1'])
             ->assertRedirect('/master/layanan');
 
-        $service = \App\Models\Service::query()->where('name', 'Pijat')->firstOrFail();
+        $service = Service::query()->where('name', 'Pijat')->firstOrFail();
         $this->actingAs($this->admin)->patch("/master/layanan/{$service->id}/status");
         $this->assertFalse($service->refresh()->is_active);
 
@@ -141,7 +143,7 @@ class MasterDataTest extends TestCase
     public function test_settings_can_be_updated(): void
     {
         $this->actingAs($this->admin)->put('/pengaturan', [
-            'checkin_time' => '13:00', 'checkout_time' => '11:00', 'late_fee_per_hour' => 50000,
+            'checkin_time' => '13:00', 'checkout_time' => '12:00', 'late_fee_per_hour' => 50000,
             'tax_percent' => 11, 'service_percent' => 0, 'transit_warning_minutes' => 20, 'receipt_footer' => 'Terima kasih',
         ])->assertSessionHas('success');
 

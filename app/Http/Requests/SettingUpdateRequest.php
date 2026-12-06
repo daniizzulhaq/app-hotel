@@ -15,7 +15,7 @@ class SettingUpdateRequest extends FormRequest
     {
         return [
             'checkin_time' => ['required', 'date_format:H:i'],
-            'checkout_time' => ['required', 'date_format:H:i'],
+            'checkout_time' => ['required', 'date_format:H:i', 'in:12:00'],
             'late_fee_per_hour' => ['required', 'integer', 'min:0', 'max:100000000'],
             'tax_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'service_percent' => ['required', 'numeric', 'min:0', 'max:100'],

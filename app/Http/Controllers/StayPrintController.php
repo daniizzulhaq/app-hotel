@@ -65,6 +65,9 @@ class StayPrintController extends Controller
             ? app(BillingCalculator::class)->forStay($stay)
             : [
                 'room_price' => $stay->room_price,
+                'checkout_extension_hours' => $stay->checkout_extension_hours,
+                'checkout_extension_fee' => $stay->checkout_extension_fee,
+                'discount_amount' => $stay->discount_amount,
                 'services_total' => (int) $stay->services->sum('subtotal'),
                 'extra_hours' => $stay->extra_hours,
                 'extra_hour_fee' => $stay->extra_hour_fee,

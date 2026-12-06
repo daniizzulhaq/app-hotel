@@ -38,8 +38,8 @@
                         <p class="text-sm text-slate-600">Untuk late checkout atau tamu menambah/mengurangi malam. Jumlah malam & harga kamar dihitung ulang otomatis.</p>
                         <div class="grid gap-3 sm:grid-cols-2">
                             <x-field label="Tanggal cekout" name="checkout_date" type="date" :value="$stay->planned_checkout_at->toDateString()" :min="today()->toDateString()" required />
-                            <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" :value="$stay->planned_checkout_at->format('H:i')" required
-                                :hint="'Jam standar: '.$setting->checkoutHour()" />
+                            <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" :value="$stay->planned_checkout_at->format('H:i')" min="12:00" required
+                                :hint="'Standar 12.00. Perpanjangan: '.rupiah($setting->late_fee_per_hour).'/jam/kamar, dibulatkan ke atas.'" />
                         </div>
                         <div class="flex justify-end gap-2">
                             <button type="button" class="btn-secondary" @click="open = false">Batal</button>
@@ -70,10 +70,16 @@
                 @if ($bill['late_fee'] > 0)
                     <div class="flex justify-between py-2 text-rose-700"><dt>Denda telat {{ $bill['late_hours'] }} jam × {{ rupiah($setting->late_fee_per_hour) }}</dt><dd class="tabular-nums">{{ rupiah($bill['late_fee']) }}</dd></div>
                 @endif
+                @if ($bill['checkout_extension_fee'] > 0)
+                    <div class="flex justify-between py-2"><dt>Perpanjangan cekout {{ $bill['checkout_extension_hours'] }} jam</dt><dd class="tabular-nums">{{ rupiah($bill['checkout_extension_fee']) }}</dd></div>
+                @endif
                 @unless ($stay->isTransit())
                     <div class="flex justify-between py-2"><dt class="text-slate-600">Pajak ({{ (float) $setting->tax_percent }}%)</dt><dd class="tabular-nums">{{ rupiah($bill['tax']) }}</dd></div>
                     <div class="flex justify-between py-2"><dt class="text-slate-600">Service ({{ (float) $setting->service_percent }}%)</dt><dd class="tabular-nums">{{ rupiah($bill['service_charge']) }}</dd></div>
                 @endunless
+                @if ($bill['discount_amount'] > 0)
+                    <div class="flex justify-between py-2 text-emerald-700"><dt>Diskon</dt><dd class="tabular-nums">− {{ rupiah($bill['discount_amount']) }}</dd></div>
+                @endif
                 <div class="flex justify-between py-2 text-base"><dt class="font-bold">Total</dt><dd class="font-bold tabular-nums">{{ rupiah($bill['total']) }}</dd></div>
                 <div class="flex justify-between py-2 text-emerald-700"><dt>{{ $stay->isTransit() ? 'Sudah dibayar di depan' : 'DP / sudah dibayar' }}</dt><dd class="tabular-nums">− {{ rupiah($bill['paid']) }}</dd></div>
             </dl>

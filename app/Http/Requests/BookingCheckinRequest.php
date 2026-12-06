@@ -17,7 +17,7 @@ class BookingCheckinRequest extends FormRequest
     {
         return [
             'checkin_time' => ['nullable', 'date_format:H:i'],
-            'checkout_time' => ['nullable', 'date_format:H:i'],
+            'checkout_time' => ['nullable', 'date_format:H:i', 'after_or_equal:12:00'],
         ] + $this->paymentRules();
     }
 

@@ -35,8 +35,8 @@ class CheckinFlowTest extends TestCase
     public function test_guest_is_saved_in_guest_book_before_room_selection_without_creating_a_stay(): void
     {
         $this->get(route('checkins.create'))->assertOk()->assertSeeInOrder([
-            'Nomor identitas', 'Nama tamu', 'Alamat', 'No. HP', 'Jumlah tamu', 'Simpan &amp; Lanjut',
-        ], false)->assertDontSee('room_ids[]', false)->assertDontSee('payment_amount', false);
+            'Nomor identitas', 'Nama tamu', 'Alamat', 'No. HP', 'Jumlah tamu', 'Simpan data tamu',
+        ], false)->assertViewHas('guestSaved', false)->assertDontSee('Langkah 1 dari 3');
 
         $response = $this->post(route('checkins.guest'), $this->guestData());
         $guest = Guest::query()->firstOrFail();
@@ -46,8 +46,8 @@ class CheckinFlowTest extends TestCase
         $this->assertSame(RoomStatus::Tersedia, $this->room('101')->status);
         $this->get(route('guests.index'))->assertSee('Tamu Baru');
         $this->get(route('guests.show', $guest))->assertSee('2 orang')->assertSee('Jalan Merdeka 10, Bandung');
-        $this->get($response->headers->get('Location'))->assertOk()->assertSee('room_ids[]', false)
-            ->assertSee('Layanan Tambahan')->assertDontSee('mulai 14:00')->assertDontSee('Denda telat');
+        $this->get($response->headers->get('Location'))->assertOk()->assertSee('Pilih kamar tersedia')
+            ->assertViewHas('guestSaved', true)->assertSee('Tambahan layanan')->assertDontSee('mulai 14:00')->assertDontSee('Denda telat');
     }
 
     public function test_all_guest_fields_are_validated_before_proceeding_and_missing_guest_cannot_skip_first_step(): void

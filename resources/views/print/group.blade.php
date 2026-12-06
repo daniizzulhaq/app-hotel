@@ -31,8 +31,10 @@
             @endforeach
             @if ($roomBill['extra_hour_fee'])<tr><td>Jam tambahan</td><td class="right">{{ rupiah($roomBill['extra_hour_fee']) }}</td></tr>@endif
             @if ($roomBill['late_fee'])<tr><td>Denda keterlambatan</td><td class="right">{{ rupiah($roomBill['late_fee']) }}</td></tr>@endif
+            @if ($roomBill['checkout_extension_fee'])<tr><td>Perpanjangan cekout {{ $roomBill['checkout_extension_hours'] }} jam</td><td class="right">{{ rupiah($roomBill['checkout_extension_fee']) }}</td></tr>@endif
             @if ($roomBill['tax'])<tr><td>Pajak</td><td class="right">{{ rupiah($roomBill['tax']) }}</td></tr>@endif
             @if ($roomBill['service_charge'])<tr><td>Service</td><td class="right">{{ rupiah($roomBill['service_charge']) }}</td></tr>@endif
+            @if ($roomBill['discount_amount'])<tr><td>Diskon</td><td class="right">− {{ rupiah($roomBill['discount_amount']) }}</td></tr>@endif
             <tr class="bold"><td>Subtotal kamar {{ $roomStay->room->number }}</td><td class="right">{{ rupiah($roomBill['total']) }}</td></tr>
         </table>
     @endforeach

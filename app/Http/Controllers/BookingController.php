@@ -101,8 +101,12 @@ class BookingController extends Controller
         return view('bookings.calendar', compact('rooms', 'days', 'cells', 'start'));
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, CheckinController $checkins): View
     {
+        if (! $request->boolean('scheduled') && ! $request->filled('check_in_date') && ! $request->filled('check_out_date')) {
+            return $checkins->create($request);
+        }
+
         $from = $request->query('check_in_date', old('check_in_date'));
         $to = $request->query('check_out_date', old('check_out_date'));
         $valid = $from && $to && strtotime($to) > strtotime($from) && strtotime($from) >= strtotime(today()->toDateString());

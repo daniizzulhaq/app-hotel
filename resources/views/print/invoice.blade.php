@@ -12,7 +12,7 @@
         <tr>
             <td><h2>{{ $stay->isTransit() ? 'STRUK TRANSIT' : 'INVOICE' }}</h2><span class="badge {{ $stay->isTransit() ? 'badge-transit' : '' }}">{{ $stay->code }}</span></td>
             <td class="right">
-                @if ($stay->status === \App\Enums\StayStatus::Selesai && $bill['due'] === 0)
+                @if ($bill['due'] === 0)
                     <span class="stamp">LUNAS</span>
                 @elseif ($stay->status === \App\Enums\StayStatus::Aktif)
                     <span class="muted">(belum cekout)</span>
@@ -51,15 +51,21 @@
             @if ($bill['late_fee'] > 0)
                 <tr><td>Denda keterlambatan cekout</td><td class="right">{{ rupiah($bill['late_fee']) }}</td></tr>
             @endif
+            @if ($bill['checkout_extension_fee'] > 0)
+                <tr><td>Perpanjangan cekout {{ $bill['checkout_extension_hours'] }} jam</td><td class="right">{{ rupiah($bill['checkout_extension_fee']) }}</td></tr>
+            @endif
         </tbody>
     </table>
 
     <table class="totals" style="margin-top: 6px;">
         @unless ($stay->isTransit())
-            <tr><td>Subtotal</td><td class="right">{{ rupiah($bill['total'] - $bill['tax'] - $bill['service_charge']) }}</td></tr>
+            <tr><td>Subtotal</td><td class="right">{{ rupiah($bill['total'] + $bill['discount_amount'] - $bill['tax'] - $bill['service_charge']) }}</td></tr>
             <tr><td>Pajak</td><td class="right">{{ rupiah($bill['tax']) }}</td></tr>
             <tr><td>Service</td><td class="right">{{ rupiah($bill['service_charge']) }}</td></tr>
         @endunless
+        @if ($bill['discount_amount'] > 0)
+            <tr><td>Diskon</td><td class="right">− {{ rupiah($bill['discount_amount']) }}</td></tr>
+        @endif
         <tr class="grand"><td>TOTAL</td><td class="right">{{ rupiah($bill['total']) }}</td></tr>
     </table>
 

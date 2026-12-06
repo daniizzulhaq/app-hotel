@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Models\Stay;
 use App\Services\BillingCalculator;
 use App\Services\GroupCheckinService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -45,36 +46,40 @@ class CheckinController extends Controller
         $guest = $guestId ? Guest::query()->find($guestId) : null;
         $selectedRoom = (int) old('room_id', $request->integer('room'));
 
-        if ($request->query('step') !== 'rooms' || ! $guest) {
-            return view('checkins.guest', [
-                'guest' => $guest,
-                'selectedRoom' => $selectedRoom,
-            ]);
-        }
-
         $setting = HotelSetting::current();
 
         return view('checkins.create', [
             'rooms' => $this->availableRoomOptions(),
             'selectedRoom' => $selectedRoom,
             'guest' => $guest,
+            'guestSaved' => $guest && $request->query('step') === 'rooms',
             'services' => Service::query()->active()->orderBy('name')->get(['id', 'name', 'price']),
             'taxPercent' => $setting->tax_percent,
             'servicePercent' => $setting->service_percent,
+            'extensionRate' => $setting->late_fee_per_hour,
             'checkoutTime' => $setting->checkoutHour(),
             'today' => today()->toDateString(),
             'nowTime' => now()->format('H:i'),
             'methods' => PaymentMethod::options(),
+            'timezone' => config('app.timezone'),
         ]);
     }
 
-    public function saveGuest(CheckinGuestRequest $request): RedirectResponse
+    public function saveGuest(CheckinGuestRequest $request): RedirectResponse|JsonResponse
     {
         $data = $request->safe()->except(['guest_id', 'room']);
         $guest = $request->filled('guest_id')
             ? Guest::query()->findOrFail($request->integer('guest_id'))
             : new Guest;
         $guest->fill($data)->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'guest' => $guest->only(['id', 'id_type', 'id_number', 'name', 'address', 'phone', 'guest_count']),
+                'today' => today()->toDateString(),
+                'nowTime' => now()->format('H:i'),
+            ]);
+        }
 
         return redirect()->route('checkins.create', array_filter([
             'guest' => $guest->id,
@@ -83,9 +88,15 @@ class CheckinController extends Controller
         ]))->with('success', 'Data tamu tersimpan di Buku Tamu. Silakan pilih kamar.');
     }
 
-    public function store(CheckinRequest $request, GroupCheckinService $checkins): RedirectResponse
+    public function store(CheckinRequest $request, GroupCheckinService $checkins): RedirectResponse|JsonResponse
     {
         ['stay' => $stay, 'change' => $change] = $checkins->start($request->validated(), $request->user());
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', "Reservasi {$stay->code} berhasil.".($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
+
+            return response()->json(['redirect' => route('stays.receipt', $stay)]);
+        }
 
         return redirect()->route('stays.receipt', $stay)
             ->with('success', "Cekin {$stay->code} berhasil.".($change > 0 ? ' Kembalian: '.rupiah($change) : ''));

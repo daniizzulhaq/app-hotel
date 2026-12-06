@@ -6,16 +6,16 @@
         <section class="card space-y-4 p-5 sm:p-6">
             <div>
                 <h2 class="text-base font-bold text-slate-900">Jam Operasional</h2>
-                <p class="text-sm text-slate-500">Jam cekout dipakai untuk jadwal cekout menginap & menghitung denda telat.</p>
+                <p class="text-sm text-slate-500">Cekout standar pukul 12.00. Perpanjangan jam cekout dikenai biaya per kamar.</p>
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-field label="Jam cekin standar" name="checkin_time" type="time" :value="$setting->checkinHour()" required
                     hint="Tamu boleh masuk kamar mulai jam ini. Cekin lebih awal tetap bisa, tapi diberi tanda." />
-                <x-field label="Jam cekout (paling lambat)" name="checkout_time" type="time" :value="$setting->checkoutHour()" required
-                    hint="Contoh: cekin Senin 14:00, 1 malam → cekout Selasa paling lambat jam ini." />
+                <x-field label="Jam cekout standar" name="checkout_time" type="time" value="12:00" required readonly
+                    hint="Tetap pukul 12.00. Tambahan jam dapat dipilih saat reservasi dengan biaya perpanjangan." />
             </div>
-            <x-field label="Denda telat cekout per jam (menginap)" name="late_fee_per_hour" type="number" :value="$setting->late_fee_per_hour" min="0" step="1000" required prefix="Rp"
-                hint="Lewat jam cekout dihitung per jam, dibulatkan ke atas. Isi 0 untuk menonaktifkan denda." />
+            <x-field label="Tarif perpanjangan & telat cekout per jam / kamar" name="late_fee_per_hour" type="number" :value="$setting->late_fee_per_hour" min="0" step="1" required prefix="Rp"
+                hint="Tambahan waktu dibulatkan ke atas per jam. Tarif harus diisi untuk mengaktifkan perpanjangan cekout." />
         </section>
 
         <section class="card space-y-4 p-5 sm:p-6">

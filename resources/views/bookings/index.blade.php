@@ -11,7 +11,8 @@
             <input type="date" name="date" value="{{ request('date') }}" class="form-input w-auto" aria-label="Menginap pada tanggal">
         </x-search-bar>
         <a href="{{ route('bookings.calendar') }}" class="btn-secondary"><x-icon name="calendar-days" /> Kalender</a>
-        <a href="{{ route('bookings.create') }}" class="btn-primary"><x-icon name="plus-circle" /> Booking Baru</a>
+        <a href="{{ route('bookings.create', ['scheduled' => 1]) }}" class="btn-secondary">Booking terjadwal</a>
+        <a href="{{ route('bookings.create') }}" class="btn-primary"><x-icon name="plus-circle" /> Reservasi Baru</a>
     </div>
 
     <div class="space-y-3">
