@@ -8,10 +8,12 @@ use App\Enums\RoomStatus;
 use App\Enums\StayStatus;
 use App\Enums\StayType;
 use App\Exceptions\BusinessException;
+use App\Models\HotelSetting;
 use App\Models\Room;
 use App\Models\Stay;
 use App\Models\User;
 use App\Support\TransactionCode;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class TransitService
@@ -27,22 +29,24 @@ class TransitService
      *
      * @return array{stay: Stay, change: int}
      */
-    public function start(array $data, User $user): array
+    public function start(array $data, User $user, array $serviceItems = []): array
     {
-        return DB::transaction(function () use ($data, $user) {
+        return DB::transaction(function () use ($data, $user, $serviceItems) {
             $room = Room::query()->with('roomType')->whereKey($data['room_id'])->lockForUpdate()->firstOrFail();
 
             if ($room->status !== RoomStatus::Tersedia) {
                 throw new BusinessException("Kamar {$room->number} tidak tersedia (status: {$room->status->label()}).");
             }
 
-            $price = $this->resolvePrice($room, $data);
-            $checkedInAt = now();
-            $planned = $checkedInAt->copy()->addHours($price['hours']);
-            $this->bookings->assertNoConflict($room, today(), $planned->copy()->startOfDay());
+            $price = $this->quote($room, $data);
+            $checkedInAt = $price['checked_in_at'];
+            $planned = $price['planned_checkout_at'];
+            $this->assertScheduleFree($room, $checkedInAt, $planned);
+            $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
+            $total = $price['price'] + $servicesTotal;
 
             $method = PaymentMethod::from($data['payment_method']);
-            $change = $this->payments->change($method, $price['price'], isset($data['received']) ? (int) $data['received'] : null);
+            $change = $this->payments->change($method, $total, isset($data['received']) ? (int) $data['received'] : null);
 
             $stay = Stay::query()->create([
                 'code' => TransactionCode::next(TransactionCode::STAY, Stay::class),
@@ -54,13 +58,14 @@ class TransitService
                 'planned_checkout_at' => $planned,
                 'duration' => $price['hours'],
                 'room_price' => $price['price'],
-                'total' => $price['price'],
-                'down_payment' => $price['price'],
+                'total' => $total,
+                'down_payment' => $total,
                 'status' => StayStatus::Aktif,
                 'created_by' => $user->id,
             ]);
 
-            $this->payments->record($price['price'], $method, $user, [CashCategory::Transit->value => $price['price']], $stay, null,
+            $stay->services()->createMany($serviceItems);
+            $this->payments->record($total, $method, $user, [CashCategory::Transit->value => $price['price'], CashCategory::Layanan->value => $servicesTotal], $stay, null,
                 "Transit {$stay->code} - Kamar {$room->number} ({$price['hours']} jam)");
 
             $room->update(['status' => RoomStatus::Terisi]);
@@ -82,7 +87,7 @@ class TransitService
 
             $price = $this->resolvePrice($room, $data);
             $planned = $stay->planned_checkout_at->copy()->addHours($price['hours']);
-            $this->bookings->assertNoConflict($room, today(), $planned->copy()->startOfDay());
+            $this->assertScheduleFree($room, $stay->checked_in_at, $planned);
 
             $method = PaymentMethod::from($data['payment_method']);
             $change = $this->payments->change($method, $price['price'], isset($data['received']) ? (int) $data['received'] : null);
@@ -119,7 +124,7 @@ class TransitService
 
             $this->bookings->assertNoConflict($room, $stay->checked_in_at->copy()->startOfDay(), $planned);
 
-            $estimate = $this->billing->estimateMenginap($room->roomType, $nights);
+            $estimate = $this->billing->estimateMenginap($room->roomType, $nights, (int) $stay->services()->sum('subtotal'));
 
             $stay->update([
                 'type' => StayType::Menginap,
@@ -156,5 +161,42 @@ class TransitService
         return ($data['mode'] ?? 'paket') === 'paket'
             ? $this->billing->transitPrice($room->roomType, (int) ($data['transit_package_id'] ?? 0) ?: null, null)
             : $this->billing->transitPrice($room->roomType, null, (int) ($data['hours'] ?? 0));
+    }
+
+    /** Tarif dan jadwal yang sama dipakai untuk estimasi grup dan pencatatan setiap kamar. */
+    public function quote(Room $room, array $data): array
+    {
+        $start = ! empty($data['started_at']) ? Carbon::createFromFormat('Y-m-d H:i', $data['started_at'])->startOfMinute() : now();
+        if ($start->greaterThan(now())) {
+            throw new BusinessException('Tanggal dan jam masuk transit tidak boleh melebihi waktu sekarang.');
+        }
+        if ($data['mode'] === 'manual' && ! empty($data['ends_at'])) {
+            $planned = Carbon::createFromFormat('Y-m-d H:i', $data['ends_at'])->startOfMinute();
+            $minutes = $start->diffInMinutes($planned, false);
+            if ($minutes <= 0 || $minutes > 1440) {
+                throw new BusinessException('Durasi transit harus lebih dari 0 dan maksimal 24 jam. Periksa tanggal serta jam masuk dan selesai.');
+            }
+            $price = $this->billing->transitPrice($room->roomType, null, (int) ceil($minutes / 60));
+        } else {
+            $price = $this->resolvePrice($room, $data);
+            $planned = $start->copy()->addHours($price['hours']);
+        }
+        if ($planned->lessThanOrEqualTo(now())) {
+            throw new BusinessException('Tanggal dan jam selesai transit harus setelah waktu sekarang.');
+        }
+        if (isset($data['transit_price'])) {
+            $price['price'] = (int) $data['transit_price'];
+        }
+
+        return $price + ['checked_in_at' => $start, 'planned_checkout_at' => $planned];
+    }
+
+    private function assertScheduleFree(Room $room, Carbon $from, Carbon $until): void
+    {
+        $end = $until->copy()->startOfDay();
+        if ($until->format('H:i') > HotelSetting::current()->checkinHour()) {
+            $end->addDay();
+        }
+        $this->bookings->assertNoConflict($room, $from, $end);
     }
 }

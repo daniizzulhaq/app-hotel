@@ -69,6 +69,10 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
 - **Transit:** dibayar di depan, pakai paket jam atau jam manual × harga per jam. Lewat waktu kena
   `jam tambahan × harga jam tambahan` (dibulatkan ke atas). Harga transit final, tanpa pajak/service.
   Transit bisa diperpanjang atau diubah ke menginap; uang transit yang sudah dibayar menjadi DP.
+  Form transit satu halaman memakai nama dan no. HP, pilihan banyak kamar, layanan tambahan,
+  tanggal cekin, jam masuk, jam keluar, serta total durasi dan harga. Tanggal cekout tidak perlu diisi;
+  jam keluar yang melewati tengah malam otomatis dihitung keesokan hari. Harga khusus per kamar
+  berlaku untuk reservasi tersebut. Layanan tercatat satu kali dan dibayar bersama harga transit.
 - **Booking:** tanggal tidak boleh bentrok dengan booking/tamu lain di kamar yang sama. DP masuk kas
   kategori *DP Booking*; jika booking dibatalkan, DP tetap tercatat (hangus).
 - **Kas otomatis:** setiap pembayaran tercatat di `cash_transactions` dengan kategori Menginap, Transit,

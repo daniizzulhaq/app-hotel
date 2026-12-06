@@ -8,7 +8,7 @@ window.jamDenganPeriode = (value) => {
     return value.replace(':', '.') + ' = ' + clock + ' ' + period + '.';
 };
 
-const guestState = (initial, searchUrl) => ({
+export const guestState = (initial, searchUrl) => ({
     form: { ...initial },
     q: '', results: [], loading: false, searched: false, searchError: '', searchVersion: 0,
     async search() {

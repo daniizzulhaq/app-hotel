@@ -82,6 +82,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Transit
         Route::get('/transit', [TransitController::class, 'index'])->name('transits.index');
         Route::get('/transit/baru', [TransitController::class, 'create'])->name('transits.create');
+        Route::post('/transit/tamu', [TransitController::class, 'saveGuest'])->name('transits.guest');
         Route::post('/transit', [TransitController::class, 'store'])->name('transits.store');
         Route::post('/transit/{stay}/perpanjang', [TransitController::class, 'extend'])->name('transits.extend');
         Route::post('/transit/{stay}/menginap', [TransitController::class, 'convert'])->name('transits.convert');

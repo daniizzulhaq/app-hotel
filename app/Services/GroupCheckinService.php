@@ -28,7 +28,7 @@ class GroupCheckinService
                 throw new BusinessException('Pilihan kamar tidak valid. Pilih kembali kamar yang tersedia.');
             }
 
-            $serviceItems = $transit ? [] : $this->serviceItems($data['services'] ?? []);
+            $serviceItems = $this->serviceItems($data['services'] ?? []);
             $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
             $serviceRoomId = $rooms->first()->id;
             $prices = $rooms->mapWithKeys(function ($room) use ($data, $transit, $servicesTotal, $serviceRoomId) {
@@ -37,8 +37,11 @@ class GroupCheckinService
                     if ($data['mode'] === 'paket' && ! $packageId) {
                         throw new BusinessException("Pilih paket transit untuk kamar {$room->number}.");
                     }
-                    $hours = ($data['mode'] === 'manual') ? (int) $data['hours'] : null;
-                    $price = $this->billing->transitPrice($room->roomType, $packageId, $hours)['price'];
+                    $roomData = array_replace($data, [
+                        'transit_package_id' => $packageId,
+                        'transit_price' => $data['room_prices'][$room->id] ?? null,
+                    ]);
+                    $price = $this->transits->quote($room, $roomData)['price'] + ($room->id === $serviceRoomId ? $servicesTotal : 0);
                 } else {
                     $price = $this->billing->estimateMenginap(
                         $room->roomType, (int) $data['nights'],
@@ -75,12 +78,13 @@ class GroupCheckinService
                     'room_id' => $room->id,
                     'discount_amount' => $roomDiscount,
                     'nightly_rate' => $data['room_rates'][$room->id] ?? $room->roomType->price_per_night,
+                    'transit_price' => $data['room_prices'][$room->id] ?? null,
                     'payment_amount' => $allocation,
                     'received' => $transit ? $prices[$room->id] : $allocation,
                     'transit_package_id' => $data['packages'][$room->id] ?? $data['transit_package_id'] ?? null,
                 ]);
                 $result = $transit
-                    ? $this->transits->start($roomData, $user)
+                    ? $this->transits->start($roomData, $user, $room->id === $serviceRoomId ? $serviceItems : [])
                     : $this->checkins->walkIn($roomData, $user, $room->id === $serviceRoomId ? $serviceItems : []);
                 $result['stay']->update(['invoice_group' => $group]);
                 $first ??= $result['stay'];

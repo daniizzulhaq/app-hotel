@@ -6,12 +6,16 @@ use App\Enums\PaymentMethod;
 use App\Enums\StayType;
 use App\Http\Controllers\Concerns\BuildsRoomOptions;
 use App\Http\Requests\TransitConvertRequest;
+use App\Http\Requests\TransitGuestRequest;
 use App\Http\Requests\TransitRequest;
+use App\Models\Guest;
 use App\Models\HotelSetting;
+use App\Models\Service;
 use App\Models\Stay;
 use App\Services\BillingCalculator;
 use App\Services\GroupCheckinService;
 use App\Services\TransitService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -48,13 +52,36 @@ class TransitController extends Controller
             'rooms' => $this->availableRoomOptions(),
             'selectedRoom' => (int) old('room_id', $request->integer('room')),
             'selectedGuest' => $this->selectedGuest(),
+            'services' => Service::query()->active()->orderBy('name')->get(['id', 'name', 'price']),
+            'today' => today()->toDateString(),
+            'nowTime' => now()->format('H:i'),
             'methods' => PaymentMethod::options(),
         ]);
     }
 
-    public function store(TransitRequest $request, GroupCheckinService $groups): RedirectResponse
+    public function saveGuest(TransitGuestRequest $request): JsonResponse
+    {
+        $guest = $request->filled('guest_id')
+            ? Guest::query()->findOrFail($request->integer('guest_id'))
+            : new Guest;
+        $guest->fill($request->safe()->only(['name', 'phone']))->save();
+
+        return response()->json([
+            'guest' => $guest->only(['id', 'name', 'phone']),
+            'today' => today()->toDateString(), 'nowTime' => now()->format('H:i'),
+        ]);
+    }
+
+    public function store(TransitRequest $request, GroupCheckinService $groups): RedirectResponse|JsonResponse
     {
         ['stay' => $stay, 'change' => $change] = $groups->start($request->validated(), $request->user(), true);
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('success', "Transit {$stay->code} dimulai, selesai ".tanggal_jam($stay->planned_checkout_at).'.'
+                .($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
+
+            return response()->json(['redirect' => route('stays.receipt', $stay)]);
+        }
 
         return redirect()->route('stays.receipt', $stay)
             ->with('success', "Transit {$stay->code} dimulai, selesai pukul {$stay->planned_checkout_at->format('H:i')}."
