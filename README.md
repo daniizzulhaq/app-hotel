@@ -74,7 +74,11 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   tanggal cekin, jam masuk, jam keluar, serta total durasi dan harga. Tanggal cekout tidak perlu diisi;
   jam keluar yang melewati tengah malam otomatis dihitung keesokan hari. Harga khusus per kamar
   berlaku untuk reservasi tersebut. Layanan tercatat satu kali dan dibayar bersama harga transit.
-- **Booking:** tanggal tidak boleh bentrok dengan booking/tamu lain di kamar yang sama. DP masuk kas
+- **Booking:** satu form dengan urutan pilihan banyak kamar (harga termurah ke termahal), data tamu,
+  lalu DP dan sisa pembayaran. Data tamu dan seluruh kamar tersimpan sekaligus; pencarian tanggal
+  tidak menghapus isian tamu. DP total dibagi proporsional ke tiap kamar dan pembayaran sisa bisa
+  dilanjutkan per kamar. Badge merah pada menu Booking menghitung booking yang menunggu cekin;
+  angka berkurang setelah pembatalan atau cekin. Tanggal tidak boleh bentrok dengan booking/tamu lain di kamar yang sama. DP masuk kas
   kategori *DP Booking*; jika booking dibatalkan, DP tetap tercatat (hangus).
 - **Kas otomatis:** setiap pembayaran tercatat di `cash_transactions` dengan kategori Menginap, Transit,
   Layanan, atau DP Booking. Transaksi otomatis tidak bisa diubah/dihapus dari menu Keuangan.

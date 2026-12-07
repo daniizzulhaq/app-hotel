@@ -3,6 +3,7 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import './checkin';
 import './transit';
+import './booking';
 
 // Selisih jam server vs perangkat, supaya countdown tidak bergantung jam HP/tablet.
 const serverTimeMeta = document.querySelector('meta[name="server-time"]');

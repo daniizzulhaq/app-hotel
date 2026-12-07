@@ -45,8 +45,9 @@
                         @php $tag = $item['available'] ? 'a' : 'span'; @endphp
                         <{{ $tag }} @if ($item['available']) href="{{ $item['url'] }}" @endif
                             @class(['flex flex-col items-center gap-2 text-center', 'opacity-40' => ! $item['available']])>
-                            <span class="flex h-[52px] w-[60px] items-center justify-center rounded-xl bg-[#DDF4F8] text-brand-500 transition active:bg-brand-100">
+                            <span class="relative flex h-[52px] w-[60px] items-center justify-center rounded-xl bg-[#DDF4F8] text-brand-500 transition active:bg-brand-100">
                                 <x-micon :name="$item['icon']" class="h-[22px] w-[22px]" />
+                                <x-menu-count :count="$item['badge']" class="absolute -right-1 -top-1" />
                             </span>
                             <span class="text-[15px] leading-tight text-slate-900">{{ $item['label'] }}</span>
                         </{{ $tag }}>

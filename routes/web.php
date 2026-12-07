@@ -74,6 +74,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         // Booking
         Route::get('/booking/kalender', [BookingController::class, 'calendar'])->name('bookings.calendar');
+        Route::get('/booking/kamar-tersedia', [BookingController::class, 'availableRooms'])->name('bookings.rooms');
         Route::patch('/booking/{booking}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
         Route::patch('/booking/{booking}/jadwal', [BookingController::class, 'updateSchedule'])->name('bookings.schedule');
         Route::get('/booking/{booking}/pembayaran', [BookingController::class, 'payment'])->name('bookings.payment');

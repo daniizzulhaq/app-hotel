@@ -34,13 +34,11 @@ class ReservationTest extends TestCase
         ];
     }
 
-    public function test_full_day_and_new_reservation_use_one_form_and_guest_save_does_not_redirect_json_clients(): void
+    public function test_full_day_guest_save_does_not_redirect_json_clients_and_booking_has_its_own_form(): void
     {
-        foreach (['/cekin/baru', '/booking/create'] as $url) {
-            $this->get($url)->assertOk()->assertViewIs('checkins.create')->assertViewHas('guestSaved', false)
-                ->assertSee('Simpan data tamu')->assertSee('Diskon')->assertSee('Simpan Reservasi')->assertDontSee('Langkah 1 dari 3')
-                ->assertSee('name="checkin_date"', false)->assertSee('Tanggal bisa diubah. Jam otomatis.');
-        }
+        $this->get('/cekin/baru')->assertOk()->assertViewIs('checkins.create')->assertViewHas('guestSaved', false)
+            ->assertSee('Simpan data tamu')->assertSee('Diskon')->assertSee('Simpan Reservasi')->assertDontSee('Langkah 1 dari 3')
+            ->assertSee('name="checkin_date"', false)->assertSee('Tanggal bisa diubah. Jam otomatis.');
 
         $this->postJson(route('checkins.guest'), [
             'id_type' => 'KTP', 'id_number' => '1234567890123456', 'name' => 'Tamu Reservasi',
@@ -51,6 +49,7 @@ class ReservationTest extends TestCase
         $this->assertDatabaseCount('stays', 0);
         $this->get('/tamu')->assertSee('Tamu Reservasi');
         $this->get('/booking/create?scheduled=1')->assertOk()->assertViewIs('bookings.create');
+        $this->get('/booking/create')->assertOk()->assertViewIs('bookings.create');
     }
 
     public function test_extension_discount_and_full_payment_match_invoice_and_are_not_charged_twice(): void

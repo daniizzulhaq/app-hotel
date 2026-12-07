@@ -44,6 +44,7 @@
                                        @if ($item['active']) aria-current="page" @endif>
                                         <x-icon :name="$item['icon']" @class(['h-5 w-5', 'text-brand-600' => $item['active'], 'text-slate-400' => ! $item['active']]) />
                                         {{ $item['label'] }}
+                                        <x-menu-count :count="$item['badge']" class="ml-auto" />
                                     </a>
                                 @else
                                     <span class="flex min-h-touch cursor-not-allowed items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-300" title="Segera tersedia">

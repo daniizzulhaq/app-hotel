@@ -9,6 +9,7 @@ use App\Enums\RoomStatus;
 use App\Enums\StayStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Booking;
+use App\Models\Guest;
 use App\Models\Room;
 use App\Models\User;
 use App\Support\TransactionCode;
@@ -41,7 +42,63 @@ class BookingService
                 ->whereDate('planned_checkout_at', '>', $from))
             ->orderBy('floor')
             ->orderBy('number')
-            ->get();
+            ->get()
+            ->sortBy('roomType.price_per_night')->values();
+    }
+
+    /**
+     * Simpan semua kamar dan data tamu sekaligus; DP dibagi sesuai nilai setiap kamar.
+     *
+     * @return array{bookings: Collection<int, Booking>, change: int}
+     */
+    public function createMany(array $data, User $user): array
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $ids = $data['room_ids'] ?? [$data['room_id']];
+            $rooms = Room::query()->with('roomType')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            if ($rooms->isEmpty() || $rooms->count() !== count($ids)) {
+                throw new BusinessException('Pilihan kamar tidak valid. Pilih kembali kamar yang tersedia.');
+            }
+
+            $nights = (int) Carbon::parse($data['check_in_date'])->diffInDays(Carbon::parse($data['check_out_date']));
+            $prices = $rooms->mapWithKeys(function (Room $room) use ($data, $nights) {
+                $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date']);
+
+                return [$room->id => $this->billing->estimateMenginap($room->roomType, $nights)['total']];
+            });
+            $total = (int) $prices->sum();
+            $dp = (int) ($data['down_payment'] ?? 0);
+            if ($dp > $total) {
+                throw new BusinessException('DP tidak boleh melebihi total tagihan booking.');
+            }
+            $change = $dp > 0 ? $this->payments->change(
+                PaymentMethod::from($data['payment_method']), $dp,
+                isset($data['received']) ? (int) $data['received'] : null,
+            ) : 0;
+
+            $guestId = $data['guest_id'] ?? null;
+            if (! empty($data['name'])) {
+                $guest = $guestId ? Guest::query()->whereKey($guestId)->lockForUpdate()->firstOrFail() : new Guest;
+                $guest->fill(array_intersect_key($data, array_flip($guest->getFillable())))->save();
+                $guestId = $guest->id;
+            }
+
+            $bookings = new Collection;
+            $cumulativePrice = 0;
+            $allocated = 0;
+            foreach ($rooms as $room) {
+                $cumulativePrice += $prices[$room->id];
+                $cumulativeDp = $total > 0 ? (int) round($dp * $cumulativePrice / $total) : 0;
+                $allocation = $cumulativeDp - $allocated;
+                $allocated = $cumulativeDp;
+                $bookings->push($this->create(array_replace($data, [
+                    'guest_id' => $guestId, 'room_id' => $room->id,
+                    'down_payment' => $allocation, 'received' => $allocation,
+                ]), $user));
+            }
+
+            return ['bookings' => $bookings, 'change' => $change];
+        });
     }
 
     /** Booking aktif lain yang bentrok dengan kamar & rentang tanggal ini. */

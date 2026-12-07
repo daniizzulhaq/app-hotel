@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\BookingStatus;
 use App\Enums\UserRole;
+use App\Models\Booking;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -59,7 +61,7 @@ class Menu
     /**
      * Grup menu yang boleh dilihat user.
      *
-     * @return array<int, array{label: string, items: array<int, array{label: string, route: string, icon: string, available: bool, active: bool, url: ?string}>}>
+     * @return array<int, array{label: string, items: array<int, array{label: string, route: string, icon: string, available: bool, active: bool, url: ?string, badge: int}>}>
      */
     public static function groupsFor(User $user): array
     {
@@ -163,6 +165,7 @@ class Menu
             'available' => $available,
             'active' => request()->routeIs($pattern),
             'url' => $available ? route($route) : null,
+            'badge' => $route === 'bookings.index' ? Booking::query()->where('status', BookingStatus::Pending->value)->count() : 0,
         ];
     }
 }

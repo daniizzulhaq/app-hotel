@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\StayStatus;
-use App\Http\Controllers\Concerns\BuildsRoomOptions;
 use App\Http\Requests\BookingCheckinRequest;
 use App\Http\Requests\BookingPaymentRequest;
 use App\Http\Requests\BookingRequest;
 use App\Http\Requests\BookingScheduleRequest;
+use App\Http\Requests\StoreBookingRequest;
 use App\Models\Booking;
+use App\Models\Guest;
 use App\Models\Room;
 use App\Models\Stay;
 use App\Services\BillingCalculator;
@@ -18,14 +19,14 @@ use App\Services\BookingService;
 use App\Services\CheckinService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class BookingController extends Controller
 {
-    use BuildsRoomOptions;
-
     public function __construct(private readonly BookingService $bookings) {}
 
     public function index(Request $request, BillingCalculator $billing): View
@@ -103,36 +104,52 @@ class BookingController extends Controller
         return view('bookings.calendar', compact('rooms', 'days', 'cells', 'start'));
     }
 
-    public function create(Request $request, CheckinController $checkins): View
+    public function create(Request $request): View
     {
-        if (! $request->boolean('scheduled') && ! $request->filled('check_in_date') && ! $request->filled('check_out_date')) {
-            return $checkins->create($request);
-        }
-
-        $from = $request->query('check_in_date', old('check_in_date'));
-        $to = $request->query('check_out_date', old('check_out_date'));
-        $valid = $from && $to && strtotime($to) > strtotime($from) && strtotime($from) >= strtotime(today()->toDateString());
+        $from = old('check_in_date', $request->query('check_in_date', today()->toDateString()));
+        $to = old('check_out_date', $request->query('check_out_date', today()->addDay()->toDateString()));
+        $valid = Validator::make(['check_in_date' => $from, 'check_out_date' => $to], $this->availabilityRules())->passes();
+        $guestId = old('guest_id', $request->query('guest'));
 
         return view('bookings.create', [
-            'from' => $from ?? today()->toDateString(),
-            'to' => $to ?? today()->addDay()->toDateString(),
-            'searched' => (bool) ($from && $to),
+            'from' => $from,
+            'to' => $to,
             'valid' => $valid,
             'rooms' => $valid ? $this->bookings->availableRooms($from, $to) : collect(),
-            'nights' => $valid ? (int) CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) : 0,
-            'selectedGuest' => $this->selectedGuest(),
+            'guest' => $guestId ? Guest::query()->find($guestId) : null,
             'methods' => PaymentMethod::options(),
         ]);
     }
 
-    public function store(BookingRequest $request): RedirectResponse
+    public function availableRooms(Request $request): JsonResponse
     {
-        $booking = $this->bookings->create($request->validated(), $request->user());
+        $dates = $request->validate($this->availabilityRules());
 
-        $change = $request->input('payment_method') === PaymentMethod::Tunai->value && $booking->down_payment > 0
-            ? max(0, $request->integer('received') - $booking->down_payment) : 0;
+        return response()->json(['rooms' => $this->bookings->availableRooms($dates['check_in_date'], $dates['check_out_date'])
+            ->map(fn (Room $room) => [
+                'id' => $room->id, 'number' => $room->number, 'floor' => $room->floor,
+                'type' => $room->roomType->name, 'capacity' => $room->roomType->capacity,
+                'price_per_night' => $room->roomType->price_per_night,
+            ])->values()]);
+    }
 
-        return redirect()->route('bookings.index')->with('success', "Booking {$booking->code} untuk {$booking->guest->name} berhasil dibuat.".($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
+    private function availabilityRules(): array
+    {
+        return [
+            'check_in_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
+        ];
+    }
+
+    public function store(StoreBookingRequest $request): RedirectResponse
+    {
+        ['bookings' => $bookings, 'change' => $change] = $this->bookings->createMany($request->validated(), $request->user());
+        $booking = $bookings->first();
+        $message = $bookings->count() === 1
+            ? "Booking {$booking->code} untuk {$booking->guest->name} berhasil dibuat."
+            : 'Booking '.$bookings->count()." kamar untuk {$booking->guest->name} berhasil dibuat. DP ".rupiah($bookings->sum('down_payment')).' sudah dicatat sesuai pembagian tiap kamar.';
+
+        return redirect()->route('bookings.index')->with('success', $message.($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
     }
 
     public function edit(Booking $booking): View|RedirectResponse
