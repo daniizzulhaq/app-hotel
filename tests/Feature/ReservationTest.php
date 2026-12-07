@@ -38,7 +38,8 @@ class ReservationTest extends TestCase
     {
         foreach (['/cekin/baru', '/booking/create'] as $url) {
             $this->get($url)->assertOk()->assertViewIs('checkins.create')->assertViewHas('guestSaved', false)
-                ->assertSee('Simpan data tamu')->assertSee('Diskon')->assertSee('Simpan Reservasi')->assertDontSee('Langkah 1 dari 3');
+                ->assertSee('Simpan data tamu')->assertSee('Diskon')->assertSee('Simpan Reservasi')->assertDontSee('Langkah 1 dari 3')
+                ->assertSee('name="checkin_date"', false)->assertSee('Tanggal bisa diubah. Jam otomatis.');
         }
 
         $this->postJson(route('checkins.guest'), [
@@ -86,6 +87,39 @@ class ReservationTest extends TestCase
         }
         $this->assertSame(828000, (int) CashTransaction::query()->sum('amount'));
         $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('Diskon')->assertSee('Rp 828.000')->assertSee('LUNAS');
+    }
+
+    public function test_selected_checkin_date_is_saved_for_all_rooms_and_drives_checkout_and_invoice(): void
+    {
+        $data = array_replace($this->reservationData(), [
+            'room_ids' => [$this->room('101')->id, $this->room('201')->id],
+            'checkin_date' => today()->subDays(2)->toDateString(), 'nights' => 3,
+        ]);
+        $this->postJson(route('checkins.store'), $data)->assertOk();
+
+        $this->assertDatabaseCount('stays', 2);
+        foreach (Stay::query()->get() as $stay) {
+            $this->assertSame($data['checkin_date'].' 15:20', $stay->checked_in_at->format('Y-m-d H:i'));
+            $this->assertSame(today()->addDay()->format('Y-m-d').' 12:00', $stay->planned_checkout_at->format('Y-m-d H:i'));
+            $this->assertSame(3, $stay->duration);
+            $this->get(route('stays.receipt', $stay))->assertOk()
+                ->assertSee(tanggal_jam($stay->checked_in_at));
+        }
+        $this->assertSame(2250000, (int) Stay::query()->sum('total'));
+    }
+
+    public function test_invalid_or_future_checkin_dates_and_expired_checkout_cannot_create_a_reservation(): void
+    {
+        $data = $this->reservationData();
+        foreach (['invalid', '2026-02-30', today()->addDay()->toDateString()] as $date) {
+            $this->postJson(route('checkins.store'), array_replace($data, ['checkin_date' => $date]))
+                ->assertUnprocessable()->assertJsonValidationErrors('checkin_date');
+        }
+        $this->postJson(route('checkins.store'), array_replace($data, ['checkin_date' => today()->subDays(2)->toDateString()]))
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('stays', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(RoomStatus::Tersedia, $this->room('101')->status);
     }
 
     public function test_lateness_after_the_paid_extension_adds_only_unpaid_hours_and_keeps_discount(): void

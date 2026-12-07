@@ -61,7 +61,8 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
 - **Reservasi Full Day:** satu halaman untuk data tamu, pilihan banyak kamar, tanggal, layanan,
   diskon nominal/persen, total, dan pelunasan Tunai/Transfer/QRIS. Simpan data tamu langsung
   mencatatnya ke Buku Tamu sebelum kamar dipilih. Tidak ada batas jumlah pilihan kamar selain ketersediaan.
-- **Menginap:** tanggal dan jam cekin otomatis mengikuti waktu server. Cekout standar pukul 12.00;
+- **Menginap:** tanggal cekin bisa dipilih sampai hari ini; jam cekin otomatis mengikuti waktu server.
+  Untuk tanggal mendatang, gunakan Booking. Cekout standar pukul 12.00;
   tanggal bisa dimundurkan, dan tambahan jam dikenai tarif per jam per kamar dari Pengaturan,
   dibulatkan ke atas. Harga kamar dan biaya undur cekout dapat diisi khusus per reservasi;
   harga master tetap. Total terdiri dari kamar + layanan + perpanjangan + denda, dikurangi diskon,

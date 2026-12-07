@@ -215,7 +215,7 @@ class CheckinService
 
     /**
      * Tentukan jam masuk & jadwal cekout. Default: jam sekarang & cekout pukul 12.00.
-     * Reservasi otomatis selalu memakai waktu server; tambahan jam cekout dikenai biaya.
+     * Tanggal masuk boleh dipilih; jam otomatis memakai waktu server.
      *
      * @return array{0: Carbon, 1: Carbon}
      */
@@ -223,8 +223,16 @@ class CheckinService
     {
         $checkedInAt = now();
 
+        if (! empty($data['checkin_date'])) {
+            $date = Carbon::createFromFormat('!Y-m-d', $data['checkin_date']);
+            if ($date->isFuture()) {
+                throw new BusinessException('Tanggal cekin tidak boleh setelah hari ini. Gunakan Booking untuk tanggal mendatang.');
+            }
+            $checkedInAt = $date->setTimeFromTimeString($checkedInAt->format('H:i:s'));
+        }
+
         if (empty($data['automatic_checkin']) && ! empty($data['checkin_time'])) {
-            $checkedInAt = today()->setTimeFromTimeString($data['checkin_time']);
+            $checkedInAt->setTimeFromTimeString($data['checkin_time']);
 
             if ($checkedInAt->greaterThan(now())) {
                 throw new BusinessException('Jam masuk tidak boleh lebih dari jam sekarang ('.now()->format('H:i').').');

@@ -25,6 +25,7 @@ class CheckinRequest extends FormRequest
             'room_rates.*' => ['required', 'integer', 'min:0', 'max:1000000000'],
             'guest_id' => ['required', 'integer', Rule::exists('guests', 'id')],
             'nights' => ['required', 'integer', 'min:1', 'max:60'],
+            'checkin_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'checkin_time' => ['nullable', 'date_format:H:i'],
             'checkout_time' => ['nullable', 'date_format:H:i', 'after_or_equal:12:00'],
             'checkout_extension_fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
@@ -44,6 +45,7 @@ class CheckinRequest extends FormRequest
         return $this->paymentAttributes() + [
             'room_id' => 'kamar', 'room_ids' => 'pilihan kamar', 'room_ids.*' => 'kamar',
             'guest_id' => 'tamu', 'nights' => 'jumlah malam', 'checkin_time' => 'jam masuk', 'checkout_time' => 'jam cekout',
+            'checkin_date' => 'tanggal cekin',
             'services' => 'layanan tambahan', 'services.*.service_id' => 'layanan tambahan', 'services.*.qty' => 'jumlah layanan',
             'discount_type' => 'jenis diskon', 'discount_value' => 'diskon', 'paid_in_full' => 'pelunasan',
             'room_rates.*' => 'harga kamar per malam',
@@ -73,6 +75,7 @@ class CheckinRequest extends FormRequest
             'room_ids.required_without' => 'Pilih minimal satu kamar.',
             'room_ids.*.distinct' => 'Kamar yang sama tidak boleh dipilih dua kali.',
             'guest_id.required' => 'Pilih atau tambahkan tamu terlebih dahulu.',
+            'checkin_date.before_or_equal' => 'Tanggal cekin tidak boleh setelah hari ini. Gunakan Booking untuk tanggal mendatang.',
         ];
     }
 }

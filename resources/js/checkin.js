@@ -70,7 +70,9 @@ Alpine.data('reservation', options => ({
     destroy() { clearInterval(this.clockTimer); },
     refreshClock() {
         const current = new Date(Date.now() + this.clockOffset);
+        const previousToday = this.today;
         this.today = new Intl.DateTimeFormat('sv-SE', { timeZone: this.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(current);
+        if (this.checkinDate === previousToday) this.checkinDate = this.today;
         this.nowTime = new Intl.DateTimeFormat('en-GB', { timeZone: this.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(current);
     },
     headers() { return { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }; },
@@ -140,7 +142,7 @@ Alpine.data('reservation', options => ({
     get total() { return Math.max(0, this.grossTotal - this.discountAmount); },
     get payAmount() { return this.paidInFull ? this.total : Math.max(0, Number(this.pay) || 0); },
     dateFrom(offset) {
-        const [year, month, day] = this.today.split('-').map(Number);
+        const [year, month, day] = (this.checkinDate || this.today).split('-').map(Number);
         return new Date(year, month - 1, day + offset);
     },
     iso(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; },
@@ -153,6 +155,7 @@ Alpine.data('reservation', options => ({
     },
     get validDetails() {
         return this.guestSaved && this.selectedRooms.length > 0 && Number.isInteger(Number(this.nights)) && this.nights >= 1 && this.nights <= 60
+            && /^\d{4}-\d{2}-\d{2}$/.test(this.checkinDate || '') && this.checkinDate <= this.today
             && this.validRoomRates && this.checkoutTime >= '12:00'
             && (!this.extensionEnabled || (this.extensionHours > 0 && (this.hasCustomExtensionFee
                 ? Number.isInteger(Number(this.customExtensionFee)) && Number(this.customExtensionFee) >= 0 && Number(this.customExtensionFee) <= 1000000000
@@ -174,7 +177,7 @@ Alpine.data('reservation', options => ({
         const payload = {
             guest_id: this.form.guest_id, room_ids: this.roomIds, nights: this.nights,
             room_rates: Object.fromEntries(this.selectedRooms.filter(room => this.roomRates[room.id] !== undefined).map(room => [room.id, this.roomRates[room.id]])),
-            automatic_checkin: true, checkout_time: this.extensionEnabled ? this.checkoutTime : '12:00',
+            automatic_checkin: true, checkin_date: this.checkinDate, checkout_time: this.extensionEnabled ? this.checkoutTime : '12:00',
             checkout_extension_fee: this.extensionEnabled && this.hasCustomExtensionFee ? Number(this.customExtensionFee) : null,
             services: this.serviceItems.map(item => ({ service_id: item.service_id, qty: item.qty })),
             discount_type: this.discountType, discount_value: this.discountValue || 0,

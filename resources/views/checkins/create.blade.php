@@ -19,6 +19,7 @@
             'customExtensionFee' => old('checkout_extension_fee', ''),
             'extensionRate' => $extensionRate, 'checkoutTime' => old('checkout_time', '12:00'),
             'today' => $today, 'nowTime' => $nowTime, 'serverTime' => now()->toIso8601String(), 'timezone' => $timezone,
+            'checkinDate' => old('checkin_date', $today),
             'discountType' => old('discount_type', 'nominal'), 'discountValue' => old('discount_value', ''),
             'paidInFull' => (bool) old('paid_in_full', true), 'validationErrors' => $errors->toArray(),
         ];
@@ -122,10 +123,11 @@
                     </div>
                     <div class="grid min-w-0 grid-cols-2 gap-3">
                         <div class="min-w-0 rounded-xl bg-white p-3 text-slate-800">
-                            <p class="text-sm font-semibold text-brand-600">Tanggal Cekin</p>
-                            <p class="mt-3 text-sm font-semibold" x-text="dateLabel(today)"></p>
+                            <label for="checkin_date" class="text-sm font-semibold text-brand-600">Tanggal Cekin</label>
+                            <input id="checkin_date" name="checkin_date" type="date" x-model="checkinDate" :max="today" required class="mt-2 block min-h-touch w-full min-w-0 rounded-lg border-slate-200 px-1 text-sm font-semibold focus:border-brand-500 focus:ring-brand-500">
                             <p class="mt-2 text-lg font-bold" x-text="nowTime"></p>
-                            <p class="mt-2 text-xs text-slate-500">Tanggal & jam otomatis</p>
+                            <p class="mt-2 text-xs text-slate-500">Tanggal bisa diubah. Jam otomatis.</p>
+                            <a href="{{ route('bookings.create', ['scheduled' => 1]) }}" class="mt-2 inline-block text-xs font-semibold text-brand-600 underline">Booking untuk tanggal mendatang</a>
                         </div>
                         <div class="min-w-0 rounded-xl bg-white p-3 text-slate-800">
                             <label for="checkout_date" class="text-sm font-semibold text-brand-600">Tanggal Cekout</label>
