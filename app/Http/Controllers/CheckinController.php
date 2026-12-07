@@ -49,7 +49,7 @@ class CheckinController extends Controller
         $setting = HotelSetting::current();
 
         return view('checkins.create', [
-            'rooms' => $this->availableRoomOptions(),
+            'rooms' => $this->availableRoomOptions()->sortBy('price_per_night')->values(),
             'selectedRoom' => $selectedRoom,
             'guest' => $guest,
             'guestSaved' => $guest && $request->query('step') === 'rooms',
