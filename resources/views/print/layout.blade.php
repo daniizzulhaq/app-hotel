@@ -39,6 +39,7 @@
         .stamp { display: inline-block; padding: 2px 8px; border: 1px solid #000; font-size: 10px; font-weight: bold; }
         .toolbar { display: flex; flex-wrap: wrap; gap: 6px; width: 58mm; max-width: 100%; margin: 16px auto 0; }
         .toolbar a, .toolbar button { display: flex; flex: 1 1 80px; align-items: center; justify-content: center; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; font: 600 12px Arial, sans-serif; text-decoration: none; cursor: pointer; }
+        .toolbar [hidden] { display: none !important; }
         .btn-p { color: #fff; background: #0AA5BE; }
         .btn-s { color: #334155; background: #fff; border: 1px solid #cbd5e1 !important; }
         .flash { width: 58mm; max-width: 100%; margin: 16px auto 0; padding: 10px; border: 1px solid #a7f3d0; border-radius: 8px; color: #065f46; background: #ecfdf5; font: 12px Arial, sans-serif; }
@@ -56,7 +57,7 @@
     </style>
     @unless ($pdf)
         <style id="thermal-page-size"></style>
-        <script src="{{ asset('js/thermal-print.js') }}" defer></script>
+        <script src="{{ asset('js/thermal-print.js') }}?v=20261207-2" defer></script>
     @endunless
 </head>
 <body>
@@ -67,17 +68,23 @@
         <div class="print-settings no-print">
             <label for="print-method">Cara cetak</label>
             <select id="print-method" aria-describedby="print-method-hint">
-                <option value="browser">Termal 58 mm (browser)</option>
+                <option value="pdf">PDF 58 mm (aplikasi cetak)</option>
+                <option value="browser" selected>Termal 58 mm (browser)</option>
                 <option value="rawbt">Termal Android (RawBT)</option>
             </select>
         </div>
         <div class="toolbar no-print">
-            <button type="button" class="btn-p" id="thermal-print-button">Cetak 58 mm</button>
+            <button type="button" class="btn-p" id="thermal-print-button" data-pdf-url="{{ $pdfUrl ?? '' }}" data-pdf-filename="{{ $pdfFilename ?? 'nota-58mm.pdf' }}" data-rawbt-fallback-url="{{ asset('print-help.html') }}">Cetak 58 mm</button>
+            <button type="button" class="btn-p" id="thermal-share-button" hidden>Pilih aplikasi cetak</button>
             @yield('toolbar')
             <a href="{{ $backUrl ?? url()->previous() }}" class="btn-s">Kembali</a>
         </div>
         <p class="print-hint no-print">Kertas termal 58 mm · skala 100% · matikan header dan footer pada pengaturan cetak.</p>
         <p class="print-hint no-print" id="print-method-hint" aria-live="polite">Nota memakai lebar 58 mm. Pilih printer termal dengan kertas 58 mm, skala 100%, dan margin tanpa tepi.</p>
+        <p class="print-hint no-print" id="pdf-print-help">Untuk SmartPrinter atau aplikasi lain, pilih PDF 58 mm, tekan Cetak 58 mm, lalu Pilih aplikasi cetak. Pilih aplikasi yang terhubung ke printer. Jika berbagi file tidak didukung browser, gunakan Unduh PDF lalu buka file tersebut di aplikasi cetak.</p>
+        @isset ($pdfUrl)
+            <p class="print-hint no-print" id="thermal-pdf-download" hidden><a href="{{ $pdfUrl }}">Unduh PDF 58 mm</a>, lalu buka di aplikasi cetak.</p>
+        @endisset
         <details class="print-hint print-help no-print" id="desktop-print-help">
             <summary>Pengaturan printer termal di laptop</summary>
             <p>Pasang driver sesuai merek/model printer termal, lalu hubungkan printer ke laptop.</p>

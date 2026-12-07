@@ -93,6 +93,11 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   Di Android, tombol **Cetak 58 mm** memakai pilihan **Termal Android (RawBT)** secara default,
   untuk mengirim nota 32 karakter langsung ke printer ESC/POS tanpa dialog kertas A4.
   Pasang RawBT pada perangkat, hubungkan printer di RawBT, dan pilih lebar 58 mm / 32 karakter.
+  Jalur langsung ini khusus aplikasi RawBT; koneksi printer di aplikasi lain tidak otomatis dipakai.
+  Jika RawBT tidak terbuka, browser menampilkan halaman bantuan statis, tanpa memuat ulang invoice.
+  Untuk SmartPrinter atau aplikasi lain yang menerima PDF, pilih **PDF 58 mm (aplikasi cetak)**,
+  tekan **Cetak 58 mm**, lalu **Pilih aplikasi cetak**. PDF dibagikan sebagai file, tanpa tautan
+  yang memerlukan login. Browser yang tidak mendukung berbagi file dapat memakai **Unduh PDF**.
   Di laptop, pilihan bawaan **Termal 58 mm (browser)** mengatur halaman nota ke lebar 58 mm,
   dengan tinggi mengikuti isi setelah font selesai dimuat. Pasang driver resmi printer termal,
   simpan kertas 58 mm pada **Preferensi pencetakan**, dan jadikan printer termal sebagai default.

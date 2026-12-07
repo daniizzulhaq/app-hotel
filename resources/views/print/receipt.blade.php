@@ -1,5 +1,9 @@
 {{-- Bukti cekin (menginap) / tiket transit --}}
-@extends('print.layout', ['backUrl' => $stay->isTransit() ? route('transits.index') : route('dashboard')])
+@extends('print.layout', ['backUrl' => $stay->isTransit() ? route('transits.index') : route('dashboard'), 'pdfUrl' => route('stays.receipt.pdf', $stay), 'pdfFilename' => 'bukti-cekin-'.$stay->code.'.pdf'])
+
+@section('toolbar')
+    <a href="{{ route('stays.receipt.pdf', $stay) }}" class="btn-s">Unduh PDF</a>
+@endsection
 
 @section('title', ($stay->isTransit() ? 'Tiket Transit ' : 'Bukti Cekin ').$stay->code)
 

@@ -73,6 +73,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         // Cetak
         Route::get('/stay/{stay}/bukti-cekin', [StayPrintController::class, 'receipt'])->name('stays.receipt');
+        Route::get('/stay/{stay}/bukti-cekin/pdf', [StayPrintController::class, 'receiptPdf'])->name('stays.receipt.pdf');
         Route::get('/stay/{stay}/invoice', [StayPrintController::class, 'invoice'])->name('stays.invoice');
         Route::get('/stay/{stay}/invoice/pdf', [StayPrintController::class, 'invoicePdf'])->name('stays.invoice.pdf');
 

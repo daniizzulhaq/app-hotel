@@ -1,4 +1,4 @@
-@extends('print.layout', ['backUrl' => route('bookings.index')])
+@extends('print.layout', ['backUrl' => route('bookings.index'), 'pdfUrl' => route('bookings.invoice.pdf', $booking), 'pdfFilename' => 'invoice-booking-'.$booking->code.'.pdf'])
 
 @section('title', 'Invoice Booking '.$booking->code)
 

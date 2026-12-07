@@ -29,6 +29,14 @@ class StayPrintController extends Controller
         return view($data['entries']->count() > 1 ? 'print.group' : 'print.invoice', $data + ['receipt' => false]);
     }
 
+    public function receiptPdf(Stay $stay, ThermalPdf $pdf): Response
+    {
+        $data = array_replace($this->data($stay), ['pdf' => true, 'receipt' => true]);
+
+        return $pdf->download($data['entries']->count() > 1 ? 'print.group' : 'print.receipt', $data,
+            'bukti-cekin-'.$data['stay']->code.'.pdf');
+    }
+
     public function invoicePdf(Stay $stay, ThermalPdf $pdf): Response
     {
         $data = array_replace($this->data($stay), ['pdf' => true, 'receipt' => false]);

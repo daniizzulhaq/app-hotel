@@ -1,10 +1,10 @@
-@extends('print.layout', ['backUrl' => route('guests.show', $stay->guest_id)])
+@extends('print.layout', ['backUrl' => route('guests.show', $stay->guest_id), 'pdfUrl' => route($receipt ? 'stays.receipt.pdf' : 'stays.invoice.pdf', $stay), 'pdfFilename' => ($receipt ? 'bukti-cekin-' : 'invoice-').$stay->code.'.pdf'])
 
 @section('title', ($receipt ? 'Bukti Cekin ' : 'Invoice ').$stay->code)
 
 @section('toolbar')
     <a href="{{ route('stays.invoice', $stay) }}" class="btn-s">Invoice</a>
-    <a href="{{ route('stays.invoice.pdf', $stay) }}" class="btn-s">Unduh PDF</a>
+    <a href="{{ route($receipt ? 'stays.receipt.pdf' : 'stays.invoice.pdf', $stay) }}" class="btn-s">Unduh PDF</a>
 @endsection
 
 @section('content')

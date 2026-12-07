@@ -5,11 +5,85 @@
     const hint = document.getElementById('print-method-hint');
     const help = document.getElementById('rawbt-help');
     const desktopHelp = document.getElementById('desktop-print-help');
+    const pdfHelp = document.getElementById('pdf-print-help');
+    const downloadHelp = document.getElementById('thermal-pdf-download');
+    const shareButton = document.getElementById('thermal-share-button');
     if (!sheet || !method || !button) return;
 
     const android = /Android/i.test(navigator.userAgent);
     const columns = 32; // 58 mm ESC/POS: 384 dots, font A (12 dots).
     const length = text => Array.from(text).length;
+    let preparedPdf = null;
+    let preparingPdf = false;
+
+    function offerDownload(message) {
+        hint.textContent = message;
+        if (downloadHelp) downloadHelp.hidden = false;
+    }
+
+    async function preparePdf() {
+        if (preparingPdf) return;
+        if (preparedPdf) {
+            shareButton.hidden = false;
+            shareButton.focus();
+            hint.textContent = 'PDF 58 mm siap. Tekan Pilih aplikasi cetak, lalu pilih aplikasi yang terhubung ke printer.';
+            return;
+        }
+        if (!navigator.share || !navigator.canShare || !shareButton) {
+            offerDownload('Browser ini belum mendukung berbagi PDF. Gunakan Unduh PDF 58 mm, lalu buka file di aplikasi cetak.');
+            return;
+        }
+        if (!button.dataset.pdfUrl) {
+            offerDownload('Tautan PDF belum tersedia. Muat ulang halaman atau gunakan tombol Unduh PDF.');
+            return;
+        }
+        preparingPdf = true;
+        button.disabled = true;
+        method.disabled = true;
+        hint.textContent = 'Menyiapkan PDF 58 mm…';
+        try {
+            const response = await fetch(button.dataset.pdfUrl, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
+            if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
+                throw new Error('invalid-pdf');
+            }
+            const blob = await response.blob();
+            if (await blob.slice(0, 5).text() !== '%PDF-') throw new Error('invalid-pdf');
+            const file = new File([blob], button.dataset.pdfFilename || 'nota-58mm.pdf', { type: 'application/pdf' });
+            if (!navigator.canShare({ files: [file] })) {
+                offerDownload('Browser ini tidak dapat membagikan file PDF. Gunakan Unduh PDF 58 mm, lalu buka file di aplikasi cetak.');
+                return;
+            }
+            preparedPdf = file;
+            shareButton.hidden = false;
+            shareButton.focus();
+            hint.textContent = 'PDF 58 mm siap. Tekan Pilih aplikasi cetak, lalu pilih aplikasi yang terhubung ke printer.';
+        } catch {
+            offerDownload('PDF belum berhasil disiapkan. Jika sesi berakhir, login kembali. Jika website sedang error, coba lagi setelah pulih. Anda juga dapat mencoba Unduh PDF 58 mm.');
+        } finally {
+            preparingPdf = false;
+            button.disabled = false;
+            method.disabled = false;
+        }
+    }
+
+    // A second, explicit tap preserves the user gesture even if PDF generation
+    // is slow. Share the authenticated PDF file, never its protected URL.
+    shareButton?.addEventListener('click', async () => {
+        if (!preparedPdf || shareButton.disabled) return;
+        shareButton.disabled = true;
+        try {
+            await navigator.share({ files: [preparedPdf] });
+            hint.textContent = 'PDF sudah dibagikan. Lanjutkan pencetakan di aplikasi yang dipilih.';
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                hint.textContent = 'Berbagi dibatalkan. Tekan Pilih aplikasi cetak untuk mencoba lagi.';
+            } else {
+                offerDownload('Aplikasi cetak belum berhasil dibuka. Gunakan Unduh PDF 58 mm, lalu buka file di aplikasi cetak.');
+            }
+        } finally {
+            shareButton.disabled = false;
+        }
+    });
 
     // Declare both the default page and the named receipt page. Re-measure
     // after fonts load so the laptop print preview uses the final receipt height.
@@ -103,13 +177,19 @@
 
     function updateHint() {
         const direct = method.value === 'rawbt';
-        hint.textContent = direct
+        const pdf = method.value === 'pdf';
+        hint.textContent = pdf
+            ? 'Siapkan PDF 58 mm, lalu pilih aplikasi cetak pada tablet. Untuk cetak langsung satu klik, gunakan RawBT setelah printer terhubung di RawBT.'
+            : direct
             ? 'Cetak langsung melalui RawBT. Hubungkan printer ESC/POS di RawBT dan atur lebar 58 mm / 32 karakter terlebih dahulu.'
             : 'Nota memakai lebar 58 mm. Pilih printer termal dengan kertas 58 mm, skala 100%, dan margin tanpa tepi. Simpan ukuran 58 mm pada preferensi printer agar menjadi bawaan.';
         help.open = direct;
+        if (pdfHelp) pdfHelp.hidden = !pdf;
+        if (downloadHelp) downloadHelp.hidden = true;
+        if (shareButton) shareButton.hidden = !pdf || !preparedPdf;
         if (desktopHelp) {
-            desktopHelp.hidden = direct || android;
-            desktopHelp.open = !direct && !android;
+            desktopHelp.hidden = direct || pdf || android;
+            desktopHelp.open = !direct && !pdf && !android;
         }
     }
 
@@ -121,6 +201,10 @@
     updateHint();
 
     button.addEventListener('click', async () => {
+        if (method.value === 'pdf') {
+            await preparePdf();
+            return;
+        }
         if (method.value !== 'rawbt') {
             button.disabled = true;
             try {
@@ -138,8 +222,9 @@
         }
         help.open = true;
         hint.textContent = 'Membuka RawBT. Jika tidak terbuka, ikuti pengaturan printer termal di bawah.';
-        const fallback = new URL(window.location.href);
-        fallback.hash = 'rawbt-help';
+        // A static help page avoids reloading the authenticated invoice (and
+        // opening another DB connection) when RawBT is missing or blocked.
+        const fallback = new URL(button.dataset.rawbtFallbackUrl || '/print-help.html', window.location.href);
         // Initialize, normal font A, left alignment; then feed three lines.
         const receipt = '\x1B@\x1B!\x00\x1BM\x00\x1Ba\x00' + receiptText() + '\n\n\n';
         window.location.href = 'intent:' + encodeURIComponent(receipt)

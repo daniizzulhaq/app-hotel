@@ -1,5 +1,5 @@
 {{-- Invoice menginap dan transit: termal 58 mm. --}}
-@extends('print.layout', ['backUrl' => route('history.show', $stay)])
+@extends('print.layout', ['backUrl' => route('history.show', $stay), 'pdfUrl' => route('stays.invoice.pdf', $stay), 'pdfFilename' => 'invoice-'.$stay->code.'.pdf'])
 
 @section('title', ($stay->isTransit() ? 'Struk ' : 'Invoice ').$stay->code)
 

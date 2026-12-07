@@ -54,6 +54,7 @@ class BookingInvoiceTest extends TestCase
             $this->actingAs($user)->get(route('bookings.invoice', $booking))->assertOk()
                 ->assertSee('INVOICE BOOKING')->assertSee('Cetak 58 mm')->assertSee('Unduh PDF')
                 ->assertSee(asset('js/thermal-print.js'))->assertSee('id="print-method"', false)->assertSee('Termal Android (RawBT)')
+                ->assertSee('data-pdf-url="'.route('bookings.invoice.pdf', $booking).'"', false)->assertSee('Pilih aplikasi cetak')
                 ->assertSee('Tamu Bukti Booking')->assertSee('Jl. Merdeka 99')->assertSee('081234567890')
                 ->assertSee('Kamar 101')->assertSee('Kamar 201')->assertSee('DP DITERIMA')
                 ->assertSee('Rp 1.500.000')->assertSee('Rp 333.333')->assertSee('Rp 1.166.667')

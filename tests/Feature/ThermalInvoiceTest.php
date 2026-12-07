@@ -19,9 +19,9 @@ class ThermalInvoiceTest extends TestCase
         $this->actingAs($this->resepsionis);
     }
 
-    private function thermalPdfHeight(Stay $stay): float
+    private function thermalPdfHeight(Stay $stay, string $route = 'stays.invoice.pdf'): float
     {
-        $response = $this->get(route('stays.invoice.pdf', $stay))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $response = $this->get(route($route, $stay))->assertOk()->assertHeader('content-type', 'application/pdf');
         preg_match_all('/\/MediaBox\s*\[\s*0(?:\.0+)?\s+0(?:\.0+)?\s+([\d.]+)\s+([\d.]+)\s*\]/', $response->getContent(), $pages, PREG_SET_ORDER);
         $this->assertNotEmpty($pages);
         foreach ($pages as $page) {
@@ -44,9 +44,11 @@ class ThermalInvoiceTest extends TestCase
         foreach (['stays.invoice', 'stays.receipt'] as $route) {
             $this->get(route($route, $stay))->assertOk()->assertSee('Cetak 58 mm')->assertSee('width: 58mm', false)
                 ->assertSee(asset('js/thermal-print.js'))->assertSee('id="print-method"', false)->assertSee('Termal Android (RawBT)')
+                ->assertSee('data-pdf-url="'.route($route.'.pdf', $stay).'"', false)->assertSee('Pilih aplikasi cetak')
                 ->assertSee('margin: 0;', false)->assertSee('LUNAS')->assertSee('Diskon');
         }
         $this->assertGreaterThan(100, $this->thermalPdfHeight($stay));
+        $this->assertGreaterThan(100, $this->thermalPdfHeight($stay, 'stays.receipt.pdf'));
     }
 
     public function test_group_invoice_keeps_all_room_charges_and_long_labels_on_58_mm_paper(): void
@@ -63,6 +65,9 @@ class ThermalInvoiceTest extends TestCase
             ->assertSee('Kamar 101')->assertSee('Kamar 201')->assertSee('Perpanjangan cekout 2 jam')->assertSee('Diskon')
             ->assertSee(rupiah(Stay::query()->sum('total')));
         $this->assertGreaterThan(500, $this->thermalPdfHeight($stay));
+        $this->get(route('stays.receipt', $stay))->assertOk()
+            ->assertSee('data-pdf-url="'.route('stays.receipt.pdf', $stay).'"', false);
+        $this->assertGreaterThan(500, $this->thermalPdfHeight($stay, 'stays.receipt.pdf'));
     }
 
     public function test_transit_invoice_uses_the_same_58_mm_paper(): void
@@ -74,5 +79,22 @@ class ThermalInvoiceTest extends TestCase
         $stay = Stay::query()->firstOrFail();
         $this->get(route('stays.invoice', $stay))->assertOk()->assertSee('STRUK TRANSIT')->assertSee('Cetak 58 mm');
         $this->assertGreaterThan(100, $this->thermalPdfHeight($stay));
+        $this->assertGreaterThan(100, $this->thermalPdfHeight($stay, 'stays.receipt.pdf'));
+    }
+
+    public function test_receipt_pdf_requires_receptionist_or_admin_and_does_not_record_another_payment(): void
+    {
+        $this->post(route('checkins.store'), [
+            'guest_id' => $this->guest()->id, 'room_id' => $this->room('101')->id, 'nights' => 1,
+            'paid_in_full' => true, 'payment_method' => 'tunai',
+        ])->assertSessionHas('success');
+        $stay = Stay::query()->firstOrFail();
+
+        auth()->logout();
+        $this->get(route('stays.receipt.pdf', $stay))->assertRedirect('/login');
+        $this->actingAs($this->housekeeping)->get(route('stays.receipt.pdf', $stay))->assertForbidden();
+        $this->actingAs($this->admin)->get(route('stays.receipt.pdf', 999999))->assertNotFound();
+        $this->get(route('stays.receipt.pdf', $stay))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertDatabaseCount('payments', 1);
     }
 }
