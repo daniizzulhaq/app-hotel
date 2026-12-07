@@ -23,6 +23,7 @@ use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoomBoardController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StayPaymentController;
 use App\Http\Controllers\StayPrintController;
 use App\Http\Controllers\StayScheduleController;
 use App\Http\Controllers\StayServiceController;
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/cekout/{stay}', [CheckoutController::class, 'show'])->name('checkouts.show');
         Route::post('/cekout/{stay}', [CheckoutController::class, 'store'])->name('checkouts.store');
         Route::patch('/stay/{stay}/jadwal', [StayScheduleController::class, 'update'])->name('stays.schedule');
+        Route::get('/stay/{stay}/pembayaran', [StayPaymentController::class, 'show'])->name('stays.payment');
+        Route::post('/stay/{stay}/pembayaran', [StayPaymentController::class, 'store'])->name('stays.pay');
 
         // Layanan tamu
         Route::get('/layanan-tamu', [StayServiceController::class, 'index'])->name('stay-services.index');

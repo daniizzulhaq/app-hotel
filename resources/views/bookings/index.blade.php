@@ -25,7 +25,8 @@
             @php
                 $pending = $booking->status === \App\Enums\BookingStatus::Pending;
                 $canCheckin = $pending && ! $booking->check_in_date->isFuture() && $booking->check_out_date->isFuture();
-                $bill = $pending ? $billing->forBooking($booking) : null;
+                $activeStay = $booking->status === \App\Enums\BookingStatus::CheckedIn && $booking->stay?->status === \App\Enums\StayStatus::Aktif;
+                $bill = $pending ? $billing->forBooking($booking) : ($activeStay ? $billing->forStay($booking->stay) : null);
             @endphp
             <div class="card flex flex-col gap-4 p-4 md:flex-row md:items-center">
                 <div class="flex items-center gap-4 md:w-56">
@@ -42,13 +43,15 @@
                     <p class="font-medium text-slate-800">{{ tanggal($booking->check_in_date, 'D, j M') }} <span class="text-slate-500">{{ $hs->checkinHour() }}</span>
                         → {{ tanggal($booking->check_out_date, 'D, j M Y') }} <span class="text-slate-500">{{ $hs->checkoutHour() }}</span>
                         <span class="text-slate-500">({{ $booking->nights() }} malam)</span></p>
-                    <p class="text-slate-500">Dibayar {{ rupiah($booking->down_payment) }} · {{ $booking->guest->phone ?? 'tanpa no. HP' }}
+                    <p class="text-slate-500">Dibayar {{ rupiah($bill['paid'] ?? $booking->down_payment) }} · {{ $booking->guest->phone ?? 'tanpa no. HP' }}
                         @if ($booking->notes) · <span class="italic">{{ \Illuminate\Support\Str::limit($booking->notes, 50) }}</span>@endif</p>
-                    @if ($pending)
+                    @if ($bill)
                         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <span class="text-slate-500">Total {{ rupiah($bill['total']) }}</span>
                             <span class="font-semibold {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ $bill['due'] > 0 ? 'Sisa '.rupiah($bill['due']) : 'Lunas' }}</span>
                         </div>
+                    @endif
+                    @if ($pending)
                         @php $editingSchedule = (int) old('schedule_booking_id') === $booking->id; @endphp
                         <details class="mt-3 rounded-xl border border-slate-200 p-3" @if ($editingSchedule) open @endif>
                             <summary class="min-h-touch cursor-pointer content-center font-semibold text-brand-700">Ubah tanggal</summary>
@@ -90,6 +93,8 @@
                         @if ($canCheckin)
                             <a href="{{ route('bookings.checkin', $booking) }}" class="btn-sm bg-brand-500 text-white hover:bg-brand-600"><x-icon name="arrow-in" class="h-4 w-4" /> Cekin</a>
                         @endif
+                    @elseif ($booking->status === \App\Enums\BookingStatus::CheckedIn && $booking->stay?->status === \App\Enums\StayStatus::Aktif)
+                        <a href="{{ route('stays.payment', $booking->stay) }}" class="btn-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Pembayaran / Bayar sisa</a>
                     @endif
                 </div>
             </div>

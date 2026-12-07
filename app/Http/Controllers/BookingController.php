@@ -34,7 +34,7 @@ class BookingController extends Controller
         $status = $request->query('status', 'pending') === 'semua' ? null : ($request->enum('status', BookingStatus::class) ?? BookingStatus::Pending);
 
         $bookings = Booking::query()
-            ->with(['guest:id,name,phone', 'room:id,number,room_type_id', 'room.roomType:id,name,price_per_night'])
+            ->with(['guest:id,name,phone', 'room:id,number,room_type_id', 'room.roomType:id,name,price_per_night', 'stay.services', 'stay.room.roomType'])
             ->when($status, fn ($q) => $q->where('status', $status->value))
             ->when($request->query('date'), fn ($q, $date) => $q->whereDate('check_in_date', '<=', $date)->whereDate('check_out_date', '>', $date))
             ->when($request->query('q'), fn ($q, $term) => $q->where(fn ($q) => $q
@@ -199,6 +199,10 @@ class BookingController extends Controller
 
     public function payment(Booking $booking, BillingCalculator $billing): View|RedirectResponse
     {
+        if ($booking->status === BookingStatus::CheckedIn && $booking->stay?->status === StayStatus::Aktif) {
+            return redirect()->route('stays.payment', $booking->stay);
+        }
+
         if ($booking->status !== BookingStatus::Pending) {
             return redirect()->route('bookings.index')->with('error', 'Booking ini sudah diproses atau dibatalkan.');
         }

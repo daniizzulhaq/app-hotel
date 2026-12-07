@@ -38,6 +38,9 @@
             <div class="min-w-0"><dt class="text-slate-500">Jadwal cekout</dt><dd class="mt-1 font-semibold text-slate-800">{{ tanggal($stay->planned_checkout_at, 'd-m-Y') }}<span class="mt-0.5 block text-slate-500">{{ $stay->planned_checkout_at->format('H:i') }}</span></dd></div>
         </dl>
         <div class="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+            @if (! $isPaid)
+                <a href="{{ route('stays.payment', $stay) }}" class="btn w-full bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700 sm:col-span-2 sm:text-sm">Bayar sisa</a>
+            @endif
             <a href="{{ route('stays.invoice', $stay) }}" class="btn-secondary px-2 text-xs sm:text-sm"><x-icon name="document-text" class="h-4 w-4 shrink-0" /><span>Invoice{{ $stay->invoice_group ? ' gabungan' : '' }}</span></a>
             <a href="{{ route('checkouts.show', $stay) }}" class="btn-primary px-2 text-xs sm:text-sm"><x-icon name="arrow-out" class="h-4 w-4 shrink-0" /> Cekout</a>
         </div>

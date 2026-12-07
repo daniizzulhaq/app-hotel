@@ -87,6 +87,7 @@
                     </ul>
                 @endif
                 <div class="mt-5 flex flex-wrap gap-2">
+                    <a href="{{ route('stays.payment', $stay) }}" class="btn-secondary">Pembayaran / Bayar sisa</a>
                     <a href="{{ route('checkouts.show', $stay) }}" class="btn-primary"><x-icon name="arrow-out" /> Cekout</a>
                     <a href="{{ route('stay-services.index', ['stay' => $stay->id]) }}" class="btn-secondary"><x-icon name="plus-circle" /> Layanan</a>
                     @if ($stay->isTransit())

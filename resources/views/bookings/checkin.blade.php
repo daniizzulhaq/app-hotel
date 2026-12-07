@@ -1,7 +1,7 @@
 <x-app-layout :title="'Cekin Booking '.$booking->code">
     <form method="POST" action="{{ route('bookings.checkin.store', $booking) }}" class="mx-auto grid max-w-4xl gap-6 lg:grid-cols-2"
           x-data="{
-              pay: @js(old('payment_amount', '')), nowTime: @js(now()->format('H:i')), checkinAt: @js(old('checkin_time', now()->format('H:i'))),
+              settleBalance: @js((string) old('settle_balance', '1')), nowTime: @js(now()->format('H:i')), checkinAt: @js(old('checkin_time', now()->format('H:i'))),
               defaultCheckout: '12:00', checkoutTime: @js(old('checkout_time', '12:00')),
               roomPrice: {{ $estimate['room_price'] }}, extensionRate: {{ \App\Models\HotelSetting::current()->late_fee_per_hour }},
               customExtensionFee: @js(old('checkout_extension_fee', '')),
@@ -10,7 +10,7 @@
               get extensionFee() { return this.extensionHours > 0 ? (this.hasCustomExtensionFee ? Number(this.customExtensionFee) || 0 : this.extensionHours * this.extensionRate) : 0 },
               get total() { return this.roomPrice + this.extensionFee },
               get remaining() { return Math.max(0, this.total - {{ $booking->down_payment }}) },
-              get payAmount() { return Math.max(0, Number(this.pay) || 0) }
+              get payAmount() { return this.settleBalance === '1' ? this.remaining : 0 }
           }">
         @csrf
         <section class="card p-5">
@@ -56,20 +56,28 @@
         </section>
 
         <section class="card space-y-4 p-5">
-            <div>
-                <div class="flex items-end justify-between">
-                    <x-input-label for="payment_amount" value="Tambahan bayar sekarang (opsional)" />
-                    <button type="button" class="mb-1.5 text-xs font-semibold text-brand-600" @click="pay = remaining">Lunasi</button>
-                </div>
-                <div class="relative">
-                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-slate-500">Rp</span>
-                    <input id="payment_amount" type="number" name="payment_amount" min="0" step="1" x-model="pay" class="form-input pl-11" placeholder="0">
-                </div>
-                <x-input-error :messages="$errors->get('payment_amount')" />
+            <fieldset class="space-y-3" x-show="remaining > 0">
+                <legend class="mb-2 font-bold text-slate-900">Pelunasan sisa booking</legend>
+                <label class="flex min-h-touch cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3">
+                    <input type="radio" name="settle_balance" value="1" x-model="settleBalance" class="text-brand-600 focus:ring-brand-500">
+                    <span class="text-sm font-semibold">Lunasi saat cekin</span>
+                </label>
+                <label class="flex min-h-touch cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3">
+                    <input type="radio" name="settle_balance" value="0" x-model="settleBalance" class="text-brand-600 focus:ring-brand-500">
+                    <span class="text-sm font-semibold">Bayar nanti sebelum cekout</span>
+                </label>
+                <x-input-error :messages="$errors->get('settle_balance')" />
+            </fieldset>
+            <div class="flex justify-between gap-3 rounded-xl bg-brand-50 p-3 text-sm font-bold text-brand-700" aria-live="polite">
+                <span>Dibayar saat cekin</span><span class="tabular-nums" x-text="rupiah(payAmount)"></span>
             </div>
-            <x-payment-fields :methods="$methods" amount="payAmount" :step="1" />
+            <input type="hidden" name="payment_method" value="tunai" :disabled="payAmount > 0">
+            <fieldset x-show="payAmount > 0" :disabled="payAmount === 0" x-cloak>
+                <x-payment-fields :methods="$methods" amount="payAmount" :step="1" />
+            </fieldset>
+            <p x-show="remaining > 0 && settleBalance === '0'" x-cloak class="text-sm text-slate-500">DP tetap tercatat. Sisa tagihan bisa dilunasi melalui tombol Bayar sisa pada daftar tamu cekin sebelum cekout.</p>
             <p x-show="extensionHours > 0 && extensionRate <= 0 && !hasCustomExtensionFee" x-cloak class="text-sm text-rose-600">Isi biaya undur cekout, atau 0 jika gratis.</p>
-            <button type="submit" class="btn-primary w-full text-base" :disabled="(extensionHours > 0 && extensionRate <= 0 && !hasCustomExtensionFee) || payAmount > remaining"><x-icon name="arrow-in" /> Proses Cekin</button>
+            <button type="submit" class="btn-primary w-full text-base" :disabled="extensionHours > 0 && extensionRate <= 0 && !hasCustomExtensionFee"><x-icon name="arrow-in" /> Proses Cekin</button>
             <a href="{{ route('bookings.index') }}" class="btn-secondary w-full">Batal</a>
         </section>
     </form>

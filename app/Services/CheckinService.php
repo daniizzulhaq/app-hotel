@@ -126,7 +126,9 @@ class CheckinService
                 $room->roomType, $nights, 0, $planned->format('H:i'), 0, $booking->nightly_rate,
                 isset($data['checkout_extension_fee']) ? (int) $data['checkout_extension_fee'] : null,
             );
-            $extra = (int) ($data['payment_amount'] ?? 0);
+            $extra = array_key_exists('settle_balance', $data)
+                ? ($data['settle_balance'] ? max(0, $estimate['total'] - $booking->down_payment) : 0)
+                : (int) ($data['payment_amount'] ?? 0);
             $this->assertNotOverpaid($booking->down_payment + $extra, $estimate['total']);
 
             $method = PaymentMethod::from($data['payment_method']);

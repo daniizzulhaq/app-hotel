@@ -22,6 +22,7 @@
             </dl>
             <div class="mt-5 grid gap-2">
                 @if ($stay->status === \App\Enums\StayStatus::Aktif)
+                    <a href="{{ route('stays.payment', $stay) }}" class="btn-secondary">Pembayaran / Bayar sisa</a>
                     <a href="{{ route('checkouts.show', $stay) }}" class="btn-primary"><x-icon name="arrow-out" /> Cekout</a>
                     <a href="{{ route('stays.receipt', $stay) }}" class="btn-secondary">Cetak bukti cekin</a>
                 @else
