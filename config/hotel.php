@@ -13,7 +13,7 @@ return [
     ],
 
     'license' => [
-        'owner' => env('LICENSE_OWNER', 'Hotel Nusantara'),
+        'owner' => env('LICENSE_OWNER', 'Borneo Hotel'),
         'type' => env('LICENSE_TYPE', 'Tahunan'),
         'key' => env('LICENSE_KEY', 'DEMO-0000-0000-0000'),
         'expires_at' => env('LICENSE_EXPIRES_AT', '2027-12-31'),

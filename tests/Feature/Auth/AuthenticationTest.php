@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\HotelSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,6 +19,25 @@ class AuthenticationTest extends TestCase
     public function test_root_redirects_guest_to_login(): void
     {
         $this->get('/')->assertRedirect('/login');
+    }
+
+    public function test_legacy_hotel_identity_is_updated_on_login_without_changing_rates(): void
+    {
+        $hotel = HotelSetting::query()->create([
+            'name' => 'Hotel Nusantara',
+            'address' => 'Jl. Merdeka No. 10, Bandung',
+            'phone' => '022-1234567',
+            'late_fee_per_hour' => 35000,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_07_000002_update_borneo_hotel_identity.php');
+        $migration->up();
+
+        $this->get('/login')->assertOk()->assertSee('Borneo Hotel')->assertDontSee('Hotel Nusantara');
+        $hotel->refresh();
+        $this->assertSame('Jl. Syehk rukunuddin kp.mudik, Barus', $hotel->address);
+        $this->assertSame('082172604288', $hotel->phone);
+        $this->assertSame(35000, $hotel->late_fee_per_hour);
     }
 
     public function test_admin_is_redirected_to_dashboard_after_login(): void
