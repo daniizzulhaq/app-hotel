@@ -7,6 +7,7 @@
     <title>@yield('title') · {{ $hotel->name }}</title>
     <style>
         @page { margin: 0; @unless ($pdf) size: 58mm 297mm; @endunless }
+        @unless ($pdf) @page thermal58 { size: 58mm 297mm; margin: 0; } @endunless
         * { box-sizing: border-box; }
         body { margin: 0; font-family: DejaVu Sans, Arial, Helvetica, sans-serif; color: #000; font-size: 10px; line-height: 1.4; background: {{ $pdf ? '#fff' : '#f1f5f9' }}; }
         .sheet { box-sizing: content-box; width: 48mm; max-width: 48mm; margin: {{ $pdf ? '0' : '16px auto' }}; padding: 3mm 5mm; background: #fff; {{ $pdf ? '' : 'box-shadow: 0 1px 3px rgba(0,0,0,.1);' }} }
@@ -42,14 +43,20 @@
         .btn-s { color: #334155; background: #fff; border: 1px solid #cbd5e1 !important; }
         .flash { width: 58mm; max-width: 100%; margin: 16px auto 0; padding: 10px; border: 1px solid #a7f3d0; border-radius: 8px; color: #065f46; background: #ecfdf5; font: 12px Arial, sans-serif; }
         .print-hint { width: 58mm; max-width: 100%; margin: 8px auto; font: 11px/1.5 Arial, sans-serif; color: #475569; }
+        .print-settings { width: 58mm; max-width: 100%; margin: 16px auto 0; font: 12px/1.5 Arial, sans-serif; }
+        .print-settings select { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+        .print-help { padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
+        .print-help summary { cursor: pointer; font-weight: bold; }
+        .print-help a { color: #0369a1; }
         @media print {
             html, body { width: 58mm; background: #fff; }
-            .sheet { margin: 0; box-shadow: none; }
+            .sheet { margin: 0; box-shadow: none; @unless ($pdf) page: thermal58; @endunless }
             .no-print { display: none !important; }
         }
     </style>
     @unless ($pdf)
         <style id="thermal-page-size"></style>
+        <script src="{{ asset('js/thermal-print.js') }}" defer></script>
     @endunless
 </head>
 <body>
@@ -57,12 +64,32 @@
         @if (session('success'))
             <div class="flash no-print">{{ session('success') }}</div>
         @endif
+        <div class="print-settings no-print">
+            <label for="print-method">Cara cetak</label>
+            <select id="print-method" aria-describedby="print-method-hint">
+                <option value="browser">Termal 58 mm (browser)</option>
+                <option value="rawbt">Termal Android (RawBT)</option>
+            </select>
+        </div>
         <div class="toolbar no-print">
-            <button type="button" class="btn-p" onclick="window.print()">Cetak 58 mm</button>
+            <button type="button" class="btn-p" id="thermal-print-button">Cetak 58 mm</button>
             @yield('toolbar')
             <a href="{{ $backUrl ?? url()->previous() }}" class="btn-s">Kembali</a>
         </div>
         <p class="print-hint no-print">Kertas termal 58 mm · skala 100% · matikan header dan footer pada pengaturan cetak.</p>
+        <p class="print-hint no-print" id="print-method-hint" aria-live="polite">Nota memakai lebar 58 mm. Pilih printer termal dengan kertas 58 mm, skala 100%, dan margin tanpa tepi.</p>
+        <details class="print-hint print-help no-print" id="desktop-print-help">
+            <summary>Pengaturan printer termal di laptop</summary>
+            <p>Pasang driver sesuai merek/model printer termal, lalu hubungkan printer ke laptop.</p>
+            <p>Di Windows, buka Pengaturan → Printer &amp; pemindai → pilih printer termal → Preferensi pencetakan. Pilih kertas 58 mm (misalnya 58 × 297 mm atau Roll 58 mm), orientasi tegak, lalu simpan.</p>
+            <p>Jadikan printer termal sebagai printer default. Saat mencetak di browser, pilih printer tersebut, skala 100%, margin tanpa tepi, serta matikan header dan footer. Browser biasanya mengingat pilihan printer terakhir.</p>
+            <p>Jika ukuran 58 mm belum tersedia, gunakan driver resmi printer yang mendukung kertas 58 mm. Ukuran kertas printer tidak dapat dikunci oleh halaman web.</p>
+        </details>
+        <details class="print-hint print-help no-print" id="rawbt-help">
+            <summary>Pengaturan printer termal Android</summary>
+            <p>Pasang <a href="https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter" target="_blank" rel="noopener noreferrer">RawBT</a>, hubungkan printer di RawBT, lalu pilih lebar 58 mm / 32 karakter. Gunakan printer yang mendukung ESC/POS.</p>
+            <p>Pilih “Termal Android (RawBT)” di atas untuk mengirim nota langsung tanpa dialog kertas A4. Jika RawBT belum terbuka, pastikan aplikasinya terpasang dan izinkan browser membukanya.</p>
+        </details>
     @endunless
 
     <div id="thermal-sheet" class="sheet">
@@ -81,17 +108,5 @@
         @endif
         <p class="center muted" style="margin: 8px 0 0; font-size: 8px;">Dicetak {{ tanggal_jam(now()) }}</p>
     </div>
-    @unless ($pdf)
-        <script>
-            function setThermalPaperSize() {
-                const sheet = document.getElementById('thermal-sheet');
-                const height = Math.min(5080, Math.ceil(sheet.getBoundingClientRect().height * 25.4 / 96) + 1);
-                document.getElementById('thermal-page-size').textContent = '@page { size: 58mm ' + height + 'mm; margin: 0; }';
-            }
-            window.addEventListener('load', setThermalPaperSize);
-            window.addEventListener('beforeprint', setThermalPaperSize);
-            document.fonts?.ready.then(setThermalPaperSize);
-        </script>
-    @endunless
 </body>
 </html>

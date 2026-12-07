@@ -43,6 +43,7 @@ class ThermalInvoiceTest extends TestCase
 
         foreach (['stays.invoice', 'stays.receipt'] as $route) {
             $this->get(route($route, $stay))->assertOk()->assertSee('Cetak 58 mm')->assertSee('width: 58mm', false)
+                ->assertSee(asset('js/thermal-print.js'))->assertSee('id="print-method"', false)->assertSee('Termal Android (RawBT)')
                 ->assertSee('margin: 0;', false)->assertSee('LUNAS')->assertSee('Diskon');
         }
         $this->assertGreaterThan(100, $this->thermalPdfHeight($stay));
