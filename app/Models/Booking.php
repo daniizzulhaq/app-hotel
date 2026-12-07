@@ -13,6 +13,8 @@ class Booking extends Model
 {
     protected $fillable = [
         'code',
+        'invoice_group',
+        'nightly_rate',
         'guest_id',
         'room_id',
         'check_in_date',
@@ -29,6 +31,7 @@ class Booking extends Model
             'check_in_date' => 'date',
             'check_out_date' => 'date',
             'down_payment' => 'integer',
+            'nightly_rate' => 'integer',
             'status' => BookingStatus::class,
         ];
     }

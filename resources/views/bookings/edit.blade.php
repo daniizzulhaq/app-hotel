@@ -44,6 +44,7 @@
                     <div class="flex justify-between"><dt class="text-slate-500">Dibuat oleh</dt><dd>{{ $booking->creator->name }}</dd></div>
                     <div class="flex justify-between"><dt class="text-slate-500">Dibuat</dt><dd>{{ tanggal_jam($booking->created_at) }}</dd></div>
                 </dl>
+                <a href="{{ route('bookings.invoice', $booking) }}" target="_blank" rel="noopener" class="btn-secondary w-full"><x-icon name="document-text" /> Cetak invoice booking</a>
                 @if ($booking->status === \App\Enums\BookingStatus::Pending)
                     <button type="submit" class="btn-primary w-full">Simpan Perubahan</button>
                     <a href="{{ route('bookings.payment', $booking) }}" class="btn-secondary w-full">Pembayaran / Bayar sisa</a>

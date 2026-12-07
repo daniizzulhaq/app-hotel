@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BookingPrintController;
 use App\Http\Controllers\CheckinController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
@@ -75,6 +76,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Booking
         Route::get('/booking/kalender', [BookingController::class, 'calendar'])->name('bookings.calendar');
         Route::get('/booking/kamar-tersedia', [BookingController::class, 'availableRooms'])->name('bookings.rooms');
+        Route::get('/booking/{booking}/invoice', [BookingPrintController::class, 'invoice'])->name('bookings.invoice');
+        Route::get('/booking/{booking}/invoice/pdf', [BookingPrintController::class, 'invoicePdf'])->name('bookings.invoice.pdf');
         Route::patch('/booking/{booking}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
         Route::patch('/booking/{booking}/jadwal', [BookingController::class, 'updateSchedule'])->name('bookings.schedule');
         Route::get('/booking/{booking}/pembayaran', [BookingController::class, 'payment'])->name('bookings.payment');

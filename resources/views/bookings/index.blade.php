@@ -1,5 +1,11 @@
 <x-app-layout title="Booking">
     @php $hs = \App\Models\HotelSetting::current(); @endphp
+    @if (session('booking_invoice_id'))
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4">
+            <p class="text-sm text-brand-800">Booking tersimpan. Invoice bisa dicetak sebagai bukti untuk tamu.</p>
+            <a href="{{ route('bookings.invoice', session('booking_invoice_id')) }}" target="_blank" rel="noopener" class="btn-primary w-full sm:w-auto" data-booking-invoice-ready><x-icon name="document-text" /> Cetak invoice booking</a>
+        </div>
+    @endif
     <div class="mb-4 flex flex-wrap items-end gap-3">
         <x-search-bar :action="route('bookings.index')" placeholder="Cari kode, nama, atau no. HP tamu…" class="flex-1">
             <select name="status" class="form-input w-auto" aria-label="Status booking">
@@ -70,6 +76,7 @@
                     @endif
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('bookings.invoice', $booking) }}" target="_blank" rel="noopener" class="btn-sm bg-brand-50 text-brand-700 hover:bg-brand-100"><x-icon name="document-text" class="h-4 w-4" /> Cetak invoice</a>
                     <span class="rounded-md px-2 py-0.5 text-xs font-semibold {{ $booking->status->badgeClasses() }}">{{ $booking->status->label() }}</span>
                     @if ($booking->check_in_date->isToday() && $pending)
                         <x-badge tone="amber">Datang hari ini</x-badge>

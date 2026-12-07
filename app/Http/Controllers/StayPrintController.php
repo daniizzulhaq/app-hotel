@@ -6,7 +6,7 @@ use App\Enums\StayStatus;
 use App\Models\HotelSetting;
 use App\Models\Stay;
 use App\Services\BillingCalculator;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThermalPdf;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -29,32 +29,13 @@ class StayPrintController extends Controller
         return view($data['entries']->count() > 1 ? 'print.group' : 'print.invoice', $data + ['receipt' => false]);
     }
 
-    public function invoicePdf(Stay $stay): Response
+    public function invoicePdf(Stay $stay, ThermalPdf $pdf): Response
     {
         $data = array_replace($this->data($stay), ['pdf' => true, 'receipt' => false]);
         $grouped = $data['entries']->count() > 1;
-        $html = view($grouped ? 'print.group' : 'print.invoice', $data)->render();
-        $width = 58 / 25.4 * 72;
-        $contentHeight = 0;
-        $pdf = Pdf::loadHTML($html)->setPaper([0, 0, $width, 14400]);
-        $pdf->getDomPDF()->setCallbacks([[
-            'event' => 'end_frame',
-            'f' => function ($frame) use (&$contentHeight) {
-                $node = $frame->get_node();
-                if ($node instanceof \DOMElement && $node->getAttribute('id') === 'thermal-sheet') {
-                    [, $top, , $height] = $frame->get_border_box();
-                    $contentHeight = max($contentHeight, $top + $height);
-                }
-            },
-        ]]);
-        $pdf->render();
 
-        // Potong panjang kertas sesuai isi. Struk sangat panjang tetap dipaginasi pada lebar 58 mm.
-        if ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1 && $contentHeight > 0) {
-            $pdf = Pdf::loadHTML($html)->setPaper([0, 0, $width, ceil($contentHeight) + 2]);
-        }
-
-        return $pdf->download((! $grouped && $stay->isTransit() ? 'struk-' : 'invoice-').$data['stay']->code.'.pdf');
+        return $pdf->download($grouped ? 'print.group' : 'print.invoice', $data,
+            (! $grouped && $stay->isTransit() ? 'struk-' : 'invoice-').$data['stay']->code.'.pdf');
     }
 
     private function data(Stay $stay): array

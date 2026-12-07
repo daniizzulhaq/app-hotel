@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class BookingService
 {
@@ -84,6 +85,7 @@ class BookingService
             }
 
             $bookings = new Collection;
+            $invoiceGroup = $rooms->count() > 1 ? (string) Str::uuid() : null;
             $cumulativePrice = 0;
             $allocated = 0;
             foreach ($rooms as $room) {
@@ -93,6 +95,7 @@ class BookingService
                 $allocated = $cumulativeDp;
                 $bookings->push($this->create(array_replace($data, [
                     'guest_id' => $guestId, 'room_id' => $room->id,
+                    'invoice_group' => $invoiceGroup,
                     'down_payment' => $allocation, 'received' => $allocation,
                 ]), $user));
             }
@@ -151,13 +154,15 @@ class BookingService
     public function create(array $data, User $user): Booking
     {
         return DB::transaction(function () use ($data, $user) {
-            $room = Room::query()->whereKey($data['room_id'])->lockForUpdate()->firstOrFail();
+            $room = Room::query()->with('roomType')->whereKey($data['room_id'])->lockForUpdate()->firstOrFail();
             $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date']);
 
             $dp = (int) ($data['down_payment'] ?? 0);
 
             $booking = Booking::query()->create([
                 'code' => TransactionCode::next(TransactionCode::BOOKING, Booking::class),
+                'invoice_group' => $data['invoice_group'] ?? null,
+                'nightly_rate' => $room->roomType->price_per_night,
                 'guest_id' => $data['guest_id'],
                 'room_id' => $room->id,
                 'check_in_date' => $data['check_in_date'],
@@ -200,7 +205,7 @@ class BookingService
             $data += $booking->only(['guest_id', 'room_id', 'notes']);
 
             $oldRoomId = $booking->room_id;
-            $rooms = Room::query()->whereIn('id', array_unique([$oldRoomId, (int) $data['room_id']]))->lockForUpdate()->get()->keyBy('id');
+            $rooms = Room::query()->with('roomType')->whereIn('id', array_unique([$oldRoomId, (int) $data['room_id']]))->lockForUpdate()->get()->keyBy('id');
             $room = $rooms[(int) $data['room_id']];
 
             $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date'], $booking->id);
@@ -211,6 +216,7 @@ class BookingService
                 'check_in_date' => $data['check_in_date'],
                 'check_out_date' => $data['check_out_date'],
                 'notes' => $data['notes'] ?? null,
+                'nightly_rate' => $oldRoomId === $room->id ? $booking->nightly_rate : $room->roomType->price_per_night,
             ]);
 
             // Reload the selected room if the booking was moved to another room.

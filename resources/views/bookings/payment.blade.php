@@ -15,7 +15,8 @@
                 <div class="flex justify-between gap-3 text-emerald-700"><dt>Sudah dibayar</dt><dd class="font-bold tabular-nums" data-booking-paid>{{ rupiah($bill['paid']) }}</dd></div>
                 <div class="flex justify-between gap-3 border-t border-slate-200 pt-3 font-bold {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}"><dt>Sisa pembayaran</dt><dd class="tabular-nums" data-booking-due>{{ rupiah($bill['due']) }}</dd></div>
             </dl>
-            <p class="text-xs text-slate-500">Total mengikuti tanggal booking dan tarif kamar. Tambahan layanan atau perpanjangan dihitung saat cekin atau cekout.</p>
+            <p class="text-xs text-slate-500">Total mengikuti tanggal booking dan tarif yang tercatat saat pemesanan. Tambahan layanan atau perpanjangan dihitung saat cekin atau cekout.</p>
+            <a href="{{ route('bookings.invoice', $booking) }}" target="_blank" rel="noopener" class="btn-secondary w-full"><x-icon name="document-text" /> Cetak invoice booking</a>
         </section>
 
         @if ($bill['due'] > 0)

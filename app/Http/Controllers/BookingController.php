@@ -149,7 +149,8 @@ class BookingController extends Controller
             ? "Booking {$booking->code} untuk {$booking->guest->name} berhasil dibuat."
             : 'Booking '.$bookings->count()." kamar untuk {$booking->guest->name} berhasil dibuat. DP ".rupiah($bookings->sum('down_payment')).' sudah dicatat sesuai pembagian tiap kamar.';
 
-        return redirect()->route('bookings.index')->with('success', $message.($change > 0 ? ' Kembalian: '.rupiah($change) : ''));
+        return redirect()->route('bookings.index')->with('success', $message.($change > 0 ? ' Kembalian: '.rupiah($change) : ''))
+            ->with('booking_invoice_id', $booking->id);
     }
 
     public function edit(Booking $booking): View|RedirectResponse
@@ -231,7 +232,7 @@ class BookingController extends Controller
         return view('bookings.checkin', [
             'booking' => $booking,
             'nights' => $nights,
-            'estimate' => $billing->estimateMenginap($booking->room->roomType, $nights),
+            'estimate' => $billing->estimateMenginap($booking->room->roomType, $nights, nightlyRate: $booking->nightly_rate),
             'planned' => $billing->plannedCheckout(now(), $nights),
             'methods' => PaymentMethod::options(),
         ]);

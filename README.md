@@ -84,6 +84,11 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   Layanan, atau DP Booking. Transaksi otomatis tidak bisa diubah/dihapus dari menu Keuangan.
 - **Kode transaksi:** `BK-YYYYMMDD-0001` (booking) dan `ST-YYYYMMDD-0001` (stay).
 - **Cetak transaksi:** invoice, invoice gabungan, dan bukti cekin memakai kertas termal 58 mm.
+  Invoice booking tersedia untuk resepsionis dan admin setelah menyimpan booking, di daftar Booking,
+  serta halaman pembayaran/ubah booking; bisa dicetak ulang atau diunduh sebagai PDF.
+  Pemesanan beberapa kamar sekaligus memakai satu invoice berisi rincian tiap kamar, DP, dan sisa
+  pembayaran. Tarif booking baru disimpan saat pemesanan agar perubahan harga master tidak mengubah
+  nominal invoice; tarif tersebut ikut dipakai saat cekin. Booking lama tetap bisa dicetak per data booking.
   PDF mengikuti panjang isi struk. Saat mencetak gunakan kertas 58 mm, skala 100%, tanpa header/footer browser.
 
 ## 5. Penjadwal (scheduler)

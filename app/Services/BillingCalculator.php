@@ -37,7 +37,7 @@ class BillingCalculator
     public function forBooking(Booking $booking): array
     {
         $booking->loadMissing('room.roomType');
-        $estimate = $this->estimateMenginap($booking->room->roomType, $booking->nights());
+        $estimate = $this->estimateMenginap($booking->room->roomType, $booking->nights(), nightlyRate: $booking->nightly_rate);
 
         return $estimate + [
             'paid' => $booking->down_payment,
