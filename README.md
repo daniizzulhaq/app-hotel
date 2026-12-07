@@ -90,20 +90,25 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   pembayaran. Tarif booking baru disimpan saat pemesanan agar perubahan harga master tidak mengubah
   nominal invoice; tarif tersebut ikut dipakai saat cekin. Booking lama tetap bisa dicetak per data booking.
   PDF mengikuti panjang isi struk. Saat mencetak gunakan kertas 58 mm, skala 100%, tanpa header/footer browser.
-  Di Android, tombol **Cetak 58 mm** memakai pilihan **Termal Android (RawBT)** secara default,
-  untuk mengirim nota 32 karakter langsung ke printer ESC/POS tanpa dialog kertas A4.
-  Pasang RawBT pada perangkat, hubungkan printer di RawBT, dan pilih lebar 58 mm / 32 karakter.
+  Di tablet dan laptop, tombol **Cetak 58 mm** memakai **Pilih printer (dialog cetak)** secara default.
+  Pengguna memilih printer melalui dialog bawaan perangkat. Android hanya menampilkan printer dari
+  layanan cetak yang aktif dan mendukung printer tersebut; koneksi Bluetooth saja belum tentu cukup.
+  Ukuran kertas yang tersedia di dialog mengikuti layanan/driver printer, sehingga dukungan 58 mm diperlukan.
+  **Termal Android (RawBT)** tersedia sebagai pilihan tambahan untuk mengirim nota 32 karakter langsung
+  ke printer ESC/POS. Untuk jalur ini, hubungkan printer di RawBT dan pilih lebar 58 mm / 32 karakter.
   Jalur langsung ini khusus aplikasi RawBT; koneksi printer di aplikasi lain tidak otomatis dipakai.
+  Pemilihan RawBT tidak diblokir berdasarkan identitas browser: tablet Samsung/DeX dan Chrome
+  dalam mode desktop dapat melaporkan sistem Linux. RawBT hanya dipakai jika dipilih secara manual.
   Jika RawBT tidak terbuka, browser menampilkan halaman bantuan statis, tanpa memuat ulang invoice.
   Untuk SmartPrinter atau aplikasi lain yang menerima PDF, pilih **PDF 58 mm (aplikasi cetak)**,
   tekan **Cetak 58 mm**, lalu **Pilih aplikasi cetak**. PDF dibagikan sebagai file, tanpa tautan
   yang memerlukan login. Browser yang tidak mendukung berbagi file dapat memakai **Unduh PDF**.
-  Di laptop, pilihan bawaan **Termal 58 mm (browser)** mengatur halaman nota ke lebar 58 mm,
+  Pilihan bawaan **Pilih printer (dialog cetak)** mengatur halaman nota ke lebar 58 mm,
   dengan tinggi mengikuti isi setelah font selesai dimuat. Pasang driver resmi printer termal,
   simpan kertas 58 mm pada **Preferensi pencetakan**, dan jadikan printer termal sebagai default.
   Saat mencetak pertama kali, pilih printer tersebut, skala 100%, tanpa margin/header/footer.
   Halaman web tidak dapat memilih printer fisik atau mengubah preferensi driver secara otomatis.
-  Pilihan **Termal 58 mm (browser)** tetap tersedia di Android; ukuran kertas pada dialog Android ditentukan
+  Ukuran kertas pada dialog Android ditentukan
   layanan printer, sehingga printer dan ukuran 58 mm harus dipilih pada layanan tersebut.
 
 ## 5. Penjadwal (scheduler)

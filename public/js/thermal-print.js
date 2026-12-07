@@ -5,12 +5,18 @@
     const hint = document.getElementById('print-method-hint');
     const help = document.getElementById('rawbt-help');
     const desktopHelp = document.getElementById('desktop-print-help');
+    const mobileHelp = document.getElementById('mobile-print-help');
     const pdfHelp = document.getElementById('pdf-print-help');
     const downloadHelp = document.getElementById('thermal-pdf-download');
     const shareButton = document.getElementById('thermal-share-button');
     if (!sheet || !method || !button) return;
 
-    const android = /Android/i.test(navigator.userAgent);
+    // Large Samsung tablets/DeX can report Linux instead of Android. Use this
+    // only for help text; never block an explicit RawBT selection.
+    // https://developer.samsung.com/browser/user-agent-string-format.html
+    const android = /Android/i.test(navigator.userAgent)
+        || navigator.userAgentData?.platform === 'Android'
+        || (/SamsungBrowser\//i.test(navigator.userAgent) && /Linux/i.test(navigator.userAgent));
     const columns = 32; // 58 mm ESC/POS: 384 dots, font A (12 dots).
     const length = text => Array.from(text).length;
     let preparedPdf = null;
@@ -182,9 +188,10 @@
             ? 'Siapkan PDF 58 mm, lalu pilih aplikasi cetak pada tablet. Untuk cetak langsung satu klik, gunakan RawBT setelah printer terhubung di RawBT.'
             : direct
             ? 'Cetak langsung melalui RawBT. Hubungkan printer ESC/POS di RawBT dan atur lebar 58 mm / 32 karakter terlebih dahulu.'
-            : 'Nota memakai lebar 58 mm. Pilih printer termal dengan kertas 58 mm, skala 100%, dan margin tanpa tepi. Simpan ukuran 58 mm pada preferensi printer agar menjadi bawaan.';
+            : 'Tekan Cetak 58 mm untuk membuka dialog pilih printer. Pilih printer termal dan kertas 58 mm. Printer yang muncul mengikuti layanan cetak perangkat.';
         help.open = direct;
         if (pdfHelp) pdfHelp.hidden = !pdf;
+        if (mobileHelp) mobileHelp.hidden = direct || pdf || !android;
         if (downloadHelp) downloadHelp.hidden = true;
         if (shareButton) shareButton.hidden = !pdf || !preparedPdf;
         if (desktopHelp) {
@@ -193,10 +200,9 @@
         }
     }
 
-    // Android's browser print dialog may override CSS @page with A4.
-    // RawBT's documented text intent bypasses that dialog and handles Unicode.
-    // https://github.com/402d/rawbt.402d.ru/blob/master/app2/index.php
-    if (android) method.value = 'rawbt';
+    // Always show the system printer chooser unless the user explicitly picks
+    // another method. Bluetooth apps must never open automatically on tablets.
+    method.value = 'browser';
     method.addEventListener('change', updateHint);
     updateHint();
 
@@ -214,10 +220,6 @@
             } finally {
                 button.disabled = false;
             }
-            return;
-        }
-        if (!android) {
-            hint.textContent = 'RawBT memerlukan perangkat Android. Pilih “Termal 58 mm (browser)” untuk mencetak dari laptop.';
             return;
         }
         help.open = true;

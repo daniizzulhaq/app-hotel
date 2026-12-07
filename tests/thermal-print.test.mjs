@@ -21,7 +21,7 @@ function element(tag, children = [], classes = '') {
 }
 const row = (label, value) => element('TR', [element('TD', [text(label)]), element('TD', [text(value)], 'right')]);
 
-function setup({ android = true, content = [], fonts, sharing = {}, fetchPdf } = {}) {
+function setup({ android = true, userAgent, userAgentData, content = [], fonts, sharing = {}, fetchPdf } = {}) {
     const handlers = {};
     const controls = {
         'thermal-sheet': element('DIV', content),
@@ -31,7 +31,7 @@ function setup({ android = true, content = [], fonts, sharing = {}, fetchPdf } =
             addEventListener: (event, handler) => { handlers.click = handler; },
         },
         'thermal-share-button': { hidden: true, addEventListener: (event, handler) => { handlers.share = handler; }, focus() { this.focused = true; } },
-        'pdf-print-help': {}, 'thermal-pdf-download': { hidden: true },
+        'pdf-print-help': {}, 'mobile-print-help': { hidden: true }, 'thermal-pdf-download': { hidden: true },
         'print-method-hint': {}, 'rawbt-help': {}, 'desktop-print-help': {}, 'thermal-page-size': {},
     };
     let printed = 0, sized = 0, sheetHeight = 960;
@@ -44,7 +44,7 @@ function setup({ android = true, content = [], fonts, sharing = {}, fetchPdf } =
     const requests = [];
     vm.runInNewContext(source, {
         window, document: { getElementById: id => controls[id], fonts }, URL,
-        navigator: { userAgent: android ? 'Mozilla/5.0 (Linux; Android 12)' : 'Mozilla/5.0 Windows NT', ...sharing },
+        navigator: { userAgent: userAgent ?? (android ? 'Mozilla/5.0 (Linux; Android 12)' : 'Mozilla/5.0 Windows NT'), userAgentData, ...sharing },
         File, fetch: async (...args) => { requests.push(args); return fetchPdf(...args); },
         Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 },
     });
@@ -53,6 +53,8 @@ function setup({ android = true, content = [], fonts, sharing = {}, fetchPdf } =
         get printed() { return printed; }, get sized() { return sized; },
         set sheetHeight(value) { sheetHeight = value; },
         receipt() {
+            controls['print-method'].value = 'rawbt';
+            handlers.change();
             handlers.click();
             const intent = window.location.href;
             assert.ok(intent.startsWith('intent:'), intent);
@@ -61,11 +63,12 @@ function setup({ android = true, content = [], fonts, sharing = {}, fetchPdf } =
     };
 }
 
-test('Android sends a 32-column receipt to RawBT without opening the A4 print dialog', () => {
+test('Android only sends a 32-column receipt to RawBT when explicitly selected', () => {
     const app = setup({ content: [element('TABLE', [row('TOTAL BOOKING', 'Rp 150.000')], 'totals')] });
-    assert.equal(app.controls['print-method'].value, 'rawbt');
-    assert.equal(app.controls['rawbt-help'].open, true);
+    assert.equal(app.controls['print-method'].value, 'browser');
+    assert.equal(app.controls['rawbt-help'].open, false);
     const receipt = app.receipt();
+    assert.equal(app.controls['rawbt-help'].open, true);
     assert.equal(app.printed, 0);
     assert.ok(receipt.startsWith('\x1B@\x1B!\x00\x1BM\x00\x1Ba\x00'));
     const total = receipt.slice(11).split('\n').find(line => line.startsWith('TOTAL BOOKING'));
@@ -75,27 +78,54 @@ test('Android sends a 32-column receipt to RawBT without opening the A4 print di
     assert.ok(app.window.location.href.includes('package=ru.a402d.rawbtprinter;'));
 });
 
-test('browser printing remains available on desktop and Android', () => {
+test('the default print button opens the system printer chooser on desktop and Android', () => {
     for (const android of [false, true]) {
         const app = setup({ android });
-        app.controls['print-method'].value = 'browser';
+        assert.equal(app.controls['print-method'].value, 'browser');
         app.handlers.click();
         assert.equal(app.printed, 1);
         assert.equal(app.sized, 2);
         assert.equal(app.controls['thermal-page-size'].textContent, '@page { size: 58mm 255mm; margin: 0; } @page thermal58 { size: 58mm 255mm; margin: 0; }');
         assert.ok(app.window.location.href.startsWith('https:'));
+        assert.equal(app.requests.length, 0);
+        assert.equal(app.controls['thermal-share-button'].hidden, true);
     }
 });
 
-test('desktop defaults to browser and explains the Android requirement for RawBT', () => {
+test('desktop defaults to browser but never blocks an explicit RawBT choice based on user agent', () => {
     const app = setup({ android: false });
     assert.equal(app.controls['print-method'].value, 'browser');
     assert.equal(app.controls['desktop-print-help'].hidden, false);
     assert.equal(app.controls['desktop-print-help'].open, true);
     app.controls['print-method'].value = 'rawbt';
-    app.handlers.click();
+    assert.ok(app.receipt().startsWith('\x1B@'));
     assert.equal(app.printed, 0);
-    assert.match(app.controls['print-method-hint'].textContent, /memerlukan perangkat Android/);
+    assert.ok(app.window.location.href.startsWith('intent:'));
+});
+
+test('Samsung tablets and DeX reporting desktop Linux default to the system printer chooser', () => {
+    const app = setup({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/30.0 Chrome/143.0.0.0 Safari/537.36', userAgentData: { platform: 'Linux', mobile: false } });
+    assert.equal(app.controls['print-method'].value, 'browser');
+    assert.equal(app.controls['mobile-print-help'].hidden, false);
+    app.handlers.click();
+    assert.equal(app.printed, 1);
+    assert.ok(app.window.location.href.startsWith('https:'));
+    assert.equal(app.requests.length, 0);
+});
+
+test('Chrome desktop-mode tablets can explicitly select RawBT even without an Android identifier', () => {
+    const app = setup({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', userAgentData: { platform: 'Linux', mobile: false } });
+    assert.equal(app.controls['print-method'].value, 'browser');
+    app.controls['print-method'].value = 'rawbt';
+    assert.ok(app.receipt().startsWith('\x1B@'));
+    assert.equal(app.printed, 0);
+});
+
+test('Android client hints and Samsung on Windows both retain the native print dialog', () => {
+    const tablet = setup({ userAgent: 'Mozilla/5.0', userAgentData: { platform: 'Android' } });
+    assert.equal(tablet.controls['print-method'].value, 'browser');
+    const laptop = setup({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 SamsungBrowser/31.0 Chrome/148.0.0.0 Safari/537.36', userAgentData: { platform: 'Windows' } });
+    assert.equal(laptop.controls['print-method'].value, 'browser');
 });
 
 test('laptop printing waits for fonts and sizes the receipt using its final height', async () => {
