@@ -53,7 +53,8 @@ class BookingInvoiceTest extends TestCase
         foreach ([$this->resepsionis, $this->admin] as $user) {
             $this->actingAs($user)->get(route('bookings.invoice', $booking))->assertOk()
                 ->assertSee('INVOICE BOOKING')->assertSee('Cetak 58 mm')->assertSee('Unduh PDF')
-                ->assertSee(asset('js/thermal-print.js'))->assertSee('id="print-method"', false)->assertSee('Termal Android (RawBT)')
+                ->assertSee(asset('js/thermal-print.js'))->assertSee('PDF 58 mm (aplikasi cetak)')
+                ->assertDontSee('RawBT')->assertDontSee('dialog cetak')->assertDontSee('id="print-method"', false)
                 ->assertSee('data-pdf-url="'.route('bookings.invoice.pdf', $booking).'"', false)->assertSee('Pilih aplikasi cetak')
                 ->assertSee('Tamu Bukti Booking')->assertSee('Jl. Merdeka 99')->assertSee('081234567890')
                 ->assertSee('Kamar 101')->assertSee('Kamar 201')->assertSee('DP DITERIMA')

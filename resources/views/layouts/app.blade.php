@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="server-time" content="{{ now()->toIso8601String() }}">
-    <meta name="theme-color" content="#0AA5BE">
+    @include('partials.pwa-head')
 
     <title>{{ $title ? $title.' · ' : '' }}{{ $hotel->name }}</title>
 
@@ -90,6 +90,7 @@
                 <h1 class="hidden text-lg font-bold text-slate-900 lg:block">{{ $title }}</h1>
 
                 <div class="ml-auto flex items-center gap-1">
+                    @include('partials.pwa-install')
                     @include('partials.notifications')
                 </div>
             </div>

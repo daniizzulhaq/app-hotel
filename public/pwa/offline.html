@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0AA5BE">
+    <title>Koneksi terputus · Borneo Hotel</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f1f5f9; color: #0f172a; font: 16px/1.6 Arial, sans-serif; }
+        main { width: 100%; max-width: 420px; padding: 32px; border-radius: 20px; background: #fff; text-align: center; }
+        img { width: 72px; height: 72px; border-radius: 16px; }
+        h1 { font-size: 24px; margin-bottom: 8px; }
+        p { color: #475569; }
+        button { min-height: 48px; padding: 12px 24px; border: 0; border-radius: 12px; background: #0aa5be; color: #fff; font: bold 16px Arial, sans-serif; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <main>
+        <img id="hotel-icon" alt="Borneo Hotel">
+        <h1>Koneksi terputus</h1>
+        <p>Hubungkan perangkat ke internet untuk membuka data terbaru dan melanjutkan transaksi.</p>
+        <button type="button" onclick="location.reload()">Coba lagi</button>
+    </main>
+    <script>
+        navigator.serviceWorker?.getRegistration().then(registration => {
+            if (registration) document.getElementById('hotel-icon').src = new URL('pwa/icon-192.png', registration.scope).href;
+        });
+    </script>
+</body>
+</html>

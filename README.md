@@ -90,26 +90,25 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   pembayaran. Tarif booking baru disimpan saat pemesanan agar perubahan harga master tidak mengubah
   nominal invoice; tarif tersebut ikut dipakai saat cekin. Booking lama tetap bisa dicetak per data booking.
   PDF mengikuti panjang isi struk. Saat mencetak gunakan kertas 58 mm, skala 100%, tanpa header/footer browser.
-  Di tablet dan laptop, tombol **Cetak 58 mm** memakai **Pilih printer (dialog cetak)** secara default.
-  Pengguna memilih printer melalui dialog bawaan perangkat. Android hanya menampilkan printer dari
-  layanan cetak yang aktif dan mendukung printer tersebut; koneksi Bluetooth saja belum tentu cukup.
-  Ukuran kertas yang tersedia di dialog mengikuti layanan/driver printer, sehingga dukungan 58 mm diperlukan.
-  **Termal Android (RawBT)** tersedia sebagai pilihan tambahan untuk mengirim nota 32 karakter langsung
-  ke printer ESC/POS. Untuk jalur ini, hubungkan printer di RawBT dan pilih lebar 58 mm / 32 karakter.
-  Jalur langsung ini khusus aplikasi RawBT; koneksi printer di aplikasi lain tidak otomatis dipakai.
-  Pemilihan RawBT tidak diblokir berdasarkan identitas browser: tablet Samsung/DeX dan Chrome
-  dalam mode desktop dapat melaporkan sistem Linux. RawBT hanya dipakai jika dipilih secara manual.
-  Jika RawBT tidak terbuka, browser menampilkan halaman bantuan statis, tanpa memuat ulang invoice.
-  Untuk SmartPrinter atau aplikasi lain yang menerima PDF, pilih **PDF 58 mm (aplikasi cetak)**,
-  tekan **Cetak 58 mm**, lalu **Pilih aplikasi cetak**. PDF dibagikan sebagai file, tanpa tautan
-  yang memerlukan login. Browser yang tidak mendukung berbagi file dapat memakai **Unduh PDF**.
-  Pilihan bawaan **Pilih printer (dialog cetak)** mengatur halaman nota ke lebar 58 mm,
-  dengan tinggi mengikuti isi setelah font selesai dimuat. Pasang driver resmi printer termal,
-  simpan kertas 58 mm pada **Preferensi pencetakan**, dan jadikan printer termal sebagai default.
-  Saat mencetak pertama kali, pilih printer tersebut, skala 100%, tanpa margin/header/footer.
-  Halaman web tidak dapat memilih printer fisik atau mengubah preferensi driver secara otomatis.
-  Ukuran kertas pada dialog Android ditentukan
-  layanan printer, sehingga printer dan ukuran 58 mm harus dipilih pada layanan tersebut.
+  Halaman nota hanya memakai **PDF 58 mm (aplikasi cetak)**. Tekan **Cetak 58 mm** untuk menyiapkan
+  file, lalu **Pilih aplikasi cetak** untuk membagikannya ke SmartPrinter atau aplikasi lain yang
+  menerima PDF. File tetap selebar 58 mm, dengan tinggi mengikuti isi. Tidak ada pilihan cetak
+  melalui dialog browser atau jalur khusus aplikasi printer. Jika browser tidak mendukung berbagi
+  file, gunakan **Unduh PDF** lalu buka file tersebut di aplikasi cetak.
+
+### Pasang sebagai aplikasi (PWA)
+
+- Buka website melalui **HTTPS** pada tablet/HP atau laptop. Tekan **Pasang aplikasi** ketika browser
+  menawarkannya, atau gunakan menu browser **Pasang aplikasi / Tambahkan ke layar utama**.
+- Aplikasi memakai nama **Borneo Hotel**, ikon hotel, dan jendela mandiri. Login dan hak akses
+  tetap sama. Tautan invoice tetap berada dalam aplikasi saat dibuka dari mode mandiri.
+- Koneksi internet tetap diperlukan untuk data hotel, transaksi, dan PDF. Saat koneksi putus,
+  tersedia halaman offline dengan tombol **Coba lagi**. Data tamu, invoice, dan halaman akun
+  tidak disimpan oleh service worker; transaksi tidak diantrekan saat offline.
+- Saat memperbarui hosting, unggah **public/manifest.webmanifest**, **public/sw.js**,
+  **public/pwa/**, **public/js/**, **public/build/**, dan Blade yang berubah. Jika isi `public/`
+  ditempatkan di `public_html`, salin berkas publik PWA ke `public_html` juga. Setelah memperbarui
+  Blade, jalankan `php artisan view:clear`. Pemasangan PWA tidak memerlukan migrasi database baru.
 
 ## 5. Penjadwal (scheduler)
 

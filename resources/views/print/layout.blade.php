@@ -45,10 +45,7 @@
         .flash { width: 58mm; max-width: 100%; margin: 16px auto 0; padding: 10px; border: 1px solid #a7f3d0; border-radius: 8px; color: #065f46; background: #ecfdf5; font: 12px Arial, sans-serif; }
         .print-hint { width: 58mm; max-width: 100%; margin: 8px auto; font: 11px/1.5 Arial, sans-serif; color: #475569; }
         .print-settings { width: 58mm; max-width: 100%; margin: 16px auto 0; font: 12px/1.5 Arial, sans-serif; }
-        .print-settings select { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
-        .print-help { padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
-        .print-help summary { cursor: pointer; font-weight: bold; }
-        .print-help a { color: #0369a1; }
+        .print-settings p { margin: 0; font-weight: bold; }
         @media print {
             html, body { width: 58mm; background: #fff; }
             .sheet { margin: 0; box-shadow: none; @unless ($pdf) page: thermal58; @endunless }
@@ -57,7 +54,8 @@
     </style>
     @unless ($pdf)
         <style id="thermal-page-size"></style>
-        <script src="{{ asset('js/thermal-print.js') }}?v=20261207-4" defer></script>
+        <script src="{{ asset('js/thermal-print.js') }}?v=20261207-5" defer></script>
+        @include('partials.pwa-head')
     @endunless
 </head>
 <body>
@@ -66,39 +64,18 @@
             <div class="flash no-print">{{ session('success') }}</div>
         @endif
         <div class="print-settings no-print">
-            <label for="print-method">Cara cetak</label>
-            <select id="print-method" aria-describedby="print-method-hint">
-                <option value="browser" selected>Pilih printer (dialog cetak)</option>
-                <option value="pdf">PDF 58 mm (aplikasi cetak)</option>
-                <option value="rawbt">Termal Android (RawBT)</option>
-            </select>
+            <p>PDF 58 mm (aplikasi cetak)</p>
         </div>
         <div class="toolbar no-print">
-            <button type="button" class="btn-p" id="thermal-print-button" data-pdf-url="{{ $pdfUrl ?? '' }}" data-pdf-filename="{{ $pdfFilename ?? 'nota-58mm.pdf' }}" data-rawbt-fallback-url="{{ asset('print-help.html') }}">Cetak 58 mm</button>
+            <button type="button" class="btn-p" id="thermal-print-button" data-pdf-url="{{ $pdfUrl ?? '' }}" data-pdf-filename="{{ $pdfFilename ?? 'nota-58mm.pdf' }}">Cetak 58 mm</button>
             <button type="button" class="btn-p" id="thermal-share-button" hidden>Pilih aplikasi cetak</button>
             @yield('toolbar')
             <a href="{{ $backUrl ?? url()->previous() }}" class="btn-s">Kembali</a>
         </div>
-        <p class="print-hint no-print">Kertas termal 58 mm · skala 100% · matikan header dan footer pada pengaturan cetak.</p>
-        <p class="print-hint no-print" id="print-method-hint" aria-live="polite">Tekan Cetak 58 mm untuk membuka dialog pilih printer. Pilih printer termal dan kertas 58 mm.</p>
-        <p class="print-hint no-print" id="mobile-print-help" hidden>Jika printer Bluetooth belum muncul, aktifkan layanan cetak yang mendukung printer tersebut di pengaturan Pencetakan Android. Perangkat yang sudah dipasangkan lewat Bluetooth belum tentu tersedia di dialog cetak. Jika pilihan kertas hanya A4/A5, periksa layanan cetak dan dukungan kertas 58 mm.</p>
-        <p class="print-hint no-print" id="pdf-print-help">Untuk SmartPrinter atau aplikasi lain, pilih PDF 58 mm, tekan Cetak 58 mm, lalu Pilih aplikasi cetak. Pilih aplikasi yang terhubung ke printer. Jika berbagi file tidak didukung browser, gunakan Unduh PDF lalu buka file tersebut di aplikasi cetak.</p>
+        <p class="print-hint no-print" id="print-method-hint" aria-live="polite">Tekan Cetak 58 mm untuk menyiapkan PDF, lalu Pilih aplikasi cetak. Gunakan aplikasi yang sudah terhubung ke printer termal.</p>
         @isset ($pdfUrl)
             <p class="print-hint no-print" id="thermal-pdf-download" hidden><a href="{{ $pdfUrl }}">Unduh PDF 58 mm</a>, lalu buka di aplikasi cetak.</p>
         @endisset
-        <details class="print-hint print-help no-print" id="desktop-print-help">
-            <summary>Pengaturan printer termal di laptop</summary>
-            <p>Pasang driver sesuai merek/model printer termal, lalu hubungkan printer ke laptop.</p>
-            <p>Di Windows, buka Pengaturan → Printer &amp; pemindai → pilih printer termal → Preferensi pencetakan. Pilih kertas 58 mm (misalnya 58 × 297 mm atau Roll 58 mm), orientasi tegak, lalu simpan.</p>
-            <p>Jadikan printer termal sebagai printer default. Saat mencetak di browser, pilih printer tersebut, skala 100%, margin tanpa tepi, serta matikan header dan footer. Browser biasanya mengingat pilihan printer terakhir.</p>
-            <p>Jika ukuran 58 mm belum tersedia, gunakan driver resmi printer yang mendukung kertas 58 mm. Ukuran kertas printer tidak dapat dikunci oleh halaman web.</p>
-        </details>
-        <details class="print-hint print-help no-print" id="rawbt-help">
-            <summary>Pengaturan printer termal Android</summary>
-            <p>Pasang <a href="https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter" target="_blank" rel="noopener noreferrer">RawBT</a>, hubungkan printer di RawBT, lalu pilih lebar 58 mm / 32 karakter. Gunakan printer yang mendukung ESC/POS.</p>
-            <p>Pilih “Termal Android (RawBT)” di atas untuk mengirim nota langsung tanpa dialog kertas A4. Jika RawBT belum terbuka, pastikan aplikasinya terpasang dan izinkan browser membukanya.</p>
-            <p>Tablet dengan mode desktop tetap bisa memakai pilihan RawBT. Jika browser belum membuka aplikasinya, coba lewat Chrome dan izinkan saat muncul permintaan membuka RawBT.</p>
-        </details>
     @endunless
 
     <div id="thermal-sheet" class="sheet">
