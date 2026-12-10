@@ -43,6 +43,9 @@ class CheckinService
 
             $nights = (int) $data['nights'];
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights);
+            if (! empty($data['checkout_date'])) {
+                $nights = $this->billing->nightsBetween($checkedInAt, $planned);
+            }
 
             $servicesTotal = (int) array_sum(array_column($serviceItems, 'subtotal'));
             $nightlyRate = (int) ($data['nightly_rate'] ?? $room->roomType->price_per_night);
@@ -183,7 +186,7 @@ class CheckinService
 
             $room = Room::query()->with('roomType')->whereKey($stay->room_id)->lockForUpdate()->firstOrFail();
             $planned = Carbon::parse($date)->setTimeFromTimeString($time);
-            $nights = max(1, (int) $stay->checked_in_at->copy()->startOfDay()->diffInDays($planned->copy()->startOfDay()));
+            $nights = $this->billing->nightsBetween($stay->checked_in_at, $planned);
 
             if ($planned->lessThanOrEqualTo(now())) {
                 throw new BusinessException('Jadwal cekout baru harus setelah waktu sekarang.');
@@ -217,7 +220,7 @@ class CheckinService
 
     /**
      * Tentukan jam masuk & jadwal cekout. Default: jam sekarang & cekout pukul 12.00.
-     * Tanggal masuk boleh dipilih; jam otomatis memakai waktu server.
+     * Tanggal masuk boleh dipilih; jam otomatis memakai waktu server. Jadwal cekout bisa dipilih sendiri.
      *
      * @return array{0: Carbon, 1: Carbon}
      */
@@ -241,10 +244,20 @@ class CheckinService
             }
         }
 
-        $planned = $this->billing->plannedCheckout($checkedInAt, $nights, $data['checkout_time'] ?? null);
+        $planned = ! empty($data['checkout_date'])
+            ? Carbon::createFromFormat('!Y-m-d', $data['checkout_date'])->setTimeFromTimeString($data['checkout_time'] ?? '12:00')
+            : $this->billing->plannedCheckout($checkedInAt, $nights, $data['checkout_time'] ?? null);
+
+        if ($planned->lessThanOrEqualTo($checkedInAt)) {
+            throw new BusinessException('Tanggal dan jam cekout harus setelah tanggal dan jam cekin.');
+        }
+
+        if ($this->billing->nightsBetween($checkedInAt, $planned) > 60) {
+            throw new BusinessException('Lama menginap maksimal 60 malam.');
+        }
 
         if ($planned->lessThanOrEqualTo(now())) {
-            throw new BusinessException('Jadwal cekout ('.tanggal_jam($planned).') sudah lewat. Ubah jam cekout atau jumlah malam.');
+            throw new BusinessException('Jadwal cekout ('.tanggal_jam($planned).') sudah lewat. Ubah tanggal atau jam cekout.');
         }
 
         $this->assertScheduleFree($room, $checkedInAt, $planned, $exceptBookingId);

@@ -62,10 +62,7 @@ class BillingCalculator
     public function checkoutExtension(string $time, ?int $fee = null): array
     {
         [$hour, $minute] = array_map('intval', explode(':', $time));
-        $minutes = $hour * 60 + $minute - 12 * 60;
-        if ($minutes < 0) {
-            throw new BusinessException('Jam cekout standar adalah 12.00. Perpanjangan hanya bisa setelah jam 12.00.');
-        }
+        $minutes = max(0, $hour * 60 + $minute - 12 * 60);
 
         $hours = (int) ceil($minutes / 60);
         if ($fee !== null) {
@@ -107,6 +104,12 @@ class BillingCalculator
         [$h, $m] = array_map('intval', explode(':', $time ?: '12:00'));
 
         return Carbon::parse($checkedInAt)->startOfDay()->addDays($nights)->setTime($h, $m);
+    }
+
+    /** Cekin dan cekout pada tanggal yang sama tetap dihitung satu malam. */
+    public function nightsBetween(CarbonInterface|string $from, CarbonInterface|string $to): int
+    {
+        return max(1, (int) Carbon::parse($from)->startOfDay()->diffInDays(Carbon::parse($to)->startOfDay(), false));
     }
 
     /**

@@ -20,6 +20,7 @@
             'extensionRate' => $extensionRate, 'checkoutTime' => old('checkout_time', '12:00'),
             'today' => $today, 'nowTime' => $nowTime, 'serverTime' => now()->toIso8601String(), 'timezone' => $timezone,
             'checkinDate' => old('checkin_date', $today),
+            'checkoutDate' => old('checkout_date', ''),
             'discountType' => old('discount_type', 'nominal'), 'discountValue' => old('discount_value', ''),
             'paidInFull' => (bool) old('paid_in_full', true), 'validationErrors' => $errors->toArray(),
         ];
@@ -116,40 +117,37 @@
                     <div class="flex items-center justify-between gap-3">
                         <label for="nights" class="font-semibold">Jumlah malam</label>
                         <div class="flex items-center gap-1">
-                            <button type="button" @click="nights = Math.max(1, safeNights - 1)" :disabled="safeNights <= 1" class="btn w-11 px-0 text-xl text-white" aria-label="Kurangi malam">−</button>
-                            <input id="nights" name="nights" type="number" min="1" max="60" required x-model.number="nights" class="min-h-touch w-16 rounded-xl border-white/30 bg-white/10 p-2 text-center text-lg font-bold text-white focus:border-white focus:ring-white">
-                            <button type="button" @click="nights = Math.min(60, safeNights + 1)" :disabled="safeNights >= 60" class="btn w-11 px-0 text-xl text-white" aria-label="Tambah malam">+</button>
+                            <button type="button" @click="setNights(safeNights - 1)" :disabled="safeNights <= 1" class="btn w-11 px-0 text-xl text-white" aria-label="Kurangi malam">−</button>
+                            <input id="nights" name="nights" type="number" min="1" max="60" required x-model.number="nights" @change="setNights(nights)" class="min-h-touch w-16 rounded-xl border-white/30 bg-white/10 p-2 text-center text-lg font-bold text-white focus:border-white focus:ring-white">
+                            <button type="button" @click="setNights(safeNights + 1)" :disabled="safeNights >= 60" class="btn w-11 px-0 text-xl text-white" aria-label="Tambah malam">+</button>
                         </div>
                     </div>
                     <div class="grid min-w-0 grid-cols-2 gap-3">
                         <div class="min-w-0 rounded-xl bg-white p-3 text-slate-800">
                             <label for="checkin_date" class="text-sm font-semibold text-brand-600">Tanggal Cekin</label>
-                            <input id="checkin_date" name="checkin_date" type="date" x-model="checkinDate" :max="today" required class="mt-2 block min-h-touch w-full min-w-0 rounded-lg border-slate-200 px-1 text-sm font-semibold focus:border-brand-500 focus:ring-brand-500">
+                            <input id="checkin_date" name="checkin_date" type="date" x-model="checkinDate" @change="syncNightsFromCheckout()" :max="today" required class="mt-2 block min-h-touch w-full min-w-0 rounded-lg border-slate-200 px-1 text-sm font-semibold focus:border-brand-500 focus:ring-brand-500">
                             <p class="mt-2 text-lg font-bold" x-text="nowTime"></p>
                             <p class="mt-2 text-xs text-slate-500">Tanggal bisa diubah. Jam otomatis.</p>
                             <a href="{{ route('bookings.create', ['scheduled' => 1]) }}" class="mt-2 inline-block text-xs font-semibold text-brand-600 underline">Booking untuk tanggal mendatang</a>
                         </div>
                         <div class="min-w-0 rounded-xl bg-white p-3 text-slate-800">
                             <label for="checkout_date" class="text-sm font-semibold text-brand-600">Tanggal Cekout</label>
-                            <input id="checkout_date" type="date" x-model="checkoutIso" :min="iso(dateFrom(1))" :max="iso(dateFrom(60))" required class="mt-2 block min-h-touch w-full min-w-0 rounded-lg border-slate-200 px-1 text-sm font-semibold focus:border-brand-500 focus:ring-brand-500">
-                            <p class="mt-2 text-lg font-bold">12.00</p>
-                            <p class="mt-2 text-xs text-slate-500">Jam cekout standar</p>
+                            <input id="checkout_date" name="checkout_date" type="date" x-model="checkoutIso" :min="checkinDate > today ? checkinDate : today" :max="iso(dateFrom(60))" required class="mt-2 block min-h-touch w-full min-w-0 rounded-lg border-slate-200 px-1 text-sm font-semibold focus:border-brand-500 focus:ring-brand-500">
+                            <label for="checkout_time" class="mt-3 block text-xs font-semibold text-brand-600">Jam Cekout</label>
+                            <input id="checkout_time" name="checkout_time" type="time" x-model="checkoutTime" required aria-describedby="checkout-time-hint" class="form-input mt-1">
+                            <p class="mt-2 text-xs text-slate-500">Tanggal dan jam bisa diubah. Standar pukul 12.00.</p>
                         </div>
                     </div>
+                    <p class="text-xs text-white/90">Cekin dini hari dan cekout pada hari yang sama tetap dihitung 1 malam.</p>
+                    <p x-show="!validSchedule" x-cloak role="alert" class="text-sm text-white">Pilih tanggal dan jam cekout setelah waktu cekin dan waktu sekarang, maksimal 60 malam.</p>
                     <div class="rounded-xl bg-white p-3 text-slate-800">
-                        <label class="flex min-h-touch cursor-pointer items-center gap-3 text-sm font-semibold">
-                            <input type="checkbox" x-model="extensionEnabled" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                            Undur jam cekout
-                        </label>
-                        <p class="text-xs text-slate-500">Biaya dapat diisi sendiri sesuai kesepakatan dengan tamu.</p>
+                        <div id="checkout-time-hint" class="space-y-1 text-xs" aria-live="polite">
+                            <p class="font-semibold text-brand-700" x-text="jamDenganPeriode(checkoutTime)"></p>
+                            <p class="text-slate-500">Format 24 jam. Untuk pukul 6 sore, isi <strong>18.00</strong>.</p>
+                        </div>
                         <div x-show="extensionEnabled" class="mt-3 space-y-2">
-                            <label for="checkout_time" class="text-sm font-semibold">Cekout sampai pukul</label>
-                            <input id="checkout_time" type="time" x-model="checkoutTime" min="12:01" max="23:59" :required="extensionEnabled" :disabled="!extensionEnabled" aria-describedby="checkout-time-hint" class="form-input">
-                            <div id="checkout-time-hint" class="space-y-1 text-xs" aria-live="polite">
-                                <p class="font-semibold text-brand-700" x-text="jamDenganPeriode(checkoutTime)"></p>
-                                <p class="text-slate-500">Format 24 jam. Untuk pukul 6 sore, isi <strong>18.00</strong>.</p>
-                                <p x-show="checkoutTime && checkoutTime < '12:00'" class="text-rose-600">Jam undur cekout harus setelah 12.00 siang.</p>
-                            </div>
+                            <p class="text-sm font-semibold">Undur jam cekout setelah 12.00</p>
+                            <p class="text-xs text-slate-500">Biaya dapat diisi sendiri sesuai kesepakatan dengan tamu.</p>
                             <label for="checkout_extension_fee" class="block text-sm font-semibold">Biaya undur cekout per kamar (Rp)</label>
                             <input id="checkout_extension_fee" type="number" x-model="customExtensionFee" min="0" max="1000000000" step="1" :disabled="!extensionEnabled" :required="extensionEnabled && extensionRate <= 0" :placeholder="extensionRate > 0 ? 'Otomatis ' + rupiah(extensionHours * extensionRate) : 'Isi biaya, 0 untuk gratis'" class="form-input">
                             <p class="text-xs text-slate-500">Isi 0 untuk gratis. <span x-show="extensionRate > 0">Jika kosong, dihitung <span x-text="rupiah(extensionRate)"></span>/jam/kamar.</span></p>

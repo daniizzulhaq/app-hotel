@@ -22,6 +22,10 @@ class GroupCheckinService
     public function start(array $data, User $user, bool $transit = false): array
     {
         return DB::transaction(function () use ($data, $user, $transit) {
+            if (! $transit && ! empty($data['checkout_date'])) {
+                $data['nights'] = $this->billing->nightsBetween($data['checkin_date'] ?? today(), $data['checkout_date']);
+            }
+
             $ids = $data['room_ids'] ?? [$data['room_id']];
             $rooms = Room::query()->with('roomType')->whereIn('id', $ids)->orderBy('floor')->orderBy('number')->lockForUpdate()->get();
             if ($rooms->count() !== count($ids)) {

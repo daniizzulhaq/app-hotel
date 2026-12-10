@@ -121,6 +121,75 @@ class ReservationTest extends TestCase
         $this->assertSame(RoomStatus::Tersedia, $this->room('101')->status);
     }
 
+    public function test_early_morning_checkin_can_checkout_at_noon_the_same_day_for_one_night(): void
+    {
+        $this->travelTo(today()->setTime(1, 0));
+        $data = array_replace($this->reservationData(), [
+            'room_ids' => [$this->room('101')->id, $this->room('201')->id],
+            'checkin_date' => today()->toDateString(), 'checkout_date' => today()->toDateString(),
+        ]);
+        $this->postJson(route('checkins.store'), $data)->assertOk();
+
+        $this->assertDatabaseCount('stays', 2);
+        foreach (Stay::query()->with('room.roomType')->get() as $stay) {
+            $this->assertSame(today()->format('Y-m-d').' 01:00', $stay->checked_in_at->format('Y-m-d H:i'));
+            $this->assertSame(today()->format('Y-m-d').' 12:00', $stay->planned_checkout_at->format('Y-m-d H:i'));
+            $this->assertSame(1, $stay->duration);
+            $this->assertSame($stay->room->roomType->price_per_night, $stay->room_price);
+            $this->assertSame(0, $stay->checkout_extension_fee);
+            $this->get(route('stays.receipt', $stay))->assertOk()->assertSee(tanggal_jam($stay->planned_checkout_at));
+        }
+        $this->assertSame(750000, (int) Stay::query()->sum('total'));
+        $this->assertSame(750000, (int) CashTransaction::query()->sum('amount'));
+
+        $this->travelTo(today()->setTime(12, 0));
+        foreach (Stay::query()->get() as $stay) {
+            $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
+            $this->assertSame(0, $stay->refresh()->late_fee);
+        }
+        $this->assertSame(750000, (int) CashTransaction::query()->sum('amount'));
+    }
+
+    public function test_selected_checkout_date_drives_nights_and_payment_even_if_submitted_nights_differ(): void
+    {
+        $data = array_replace($this->reservationData(), [
+            'checkout_date' => today()->addDays(3)->toDateString(), 'checkout_time' => '10:30', 'nights' => 1,
+        ]);
+        $this->postJson(route('checkins.store'), $data)->assertOk();
+
+        $stay = Stay::query()->firstOrFail();
+        $this->assertSame(today()->addDays(3)->format('Y-m-d').' 10:30', $stay->planned_checkout_at->format('Y-m-d H:i'));
+        $this->assertSame(3, $stay->duration);
+        $this->assertSame(900000, $stay->room_price);
+        $this->assertSame(900000, $stay->total);
+        $this->assertSame(900000, $stay->down_payment);
+        $this->assertSame(0, $stay->checkout_extension_fee);
+    }
+
+    public function test_invalid_checkout_dates_or_times_do_not_create_stays_or_payments(): void
+    {
+        $data = $this->reservationData();
+        foreach (['invalid', '2026-02-30'] as $date) {
+            $this->postJson(route('checkins.store'), array_replace($data, ['checkout_date' => $date]))
+                ->assertUnprocessable()->assertJsonValidationErrors('checkout_date');
+        }
+        foreach ([today()->subDay(), today(), today()->addDays(61)] as $date) {
+            $this->postJson(route('checkins.store'), array_replace($data, ['checkout_date' => $date->toDateString()]))
+                ->assertUnprocessable();
+        }
+        $this->postJson(route('checkins.store'), array_replace($data, [
+            'checkout_date' => today()->toDateString(), 'checkout_time' => '15:20',
+        ]))->assertUnprocessable();
+        $this->postJson(route('checkins.store'), array_replace($data, [
+            'checkin_date' => today()->subDays(2)->toDateString(),
+            'checkout_date' => today()->subDay()->toDateString(),
+        ]))->assertUnprocessable();
+
+        $this->assertDatabaseCount('stays', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(RoomStatus::Tersedia, $this->room('101')->status);
+    }
+
     public function test_lateness_after_the_paid_extension_adds_only_unpaid_hours_and_keeps_discount(): void
     {
         $data = array_replace($this->reservationData(), ['checkout_time' => '13:30', 'discount_type' => 'nominal', 'discount_value' => 33333]);
@@ -155,13 +224,13 @@ class ReservationTest extends TestCase
         $this->assertSame(1, Stay::query()->distinct()->count('invoice_group'));
     }
 
-    public function test_invalid_discounts_and_early_checkout_time_leave_all_rooms_available(): void
+    public function test_invalid_discounts_and_invalid_checkout_time_leave_all_rooms_available(): void
     {
         $data = $this->reservationData();
         $this->postJson(route('checkins.store'), array_replace($data, ['discount_type' => 'persen', 'discount_value' => 101]))
             ->assertUnprocessable()->assertJsonPath('message', 'Diskon persen harus antara 0 sampai 100.');
         $this->postJson(route('checkins.store'), array_replace($data, ['discount_value' => 999999]))->assertUnprocessable();
-        $this->postJson(route('checkins.store'), array_replace($data, ['checkout_time' => '11:00']))
+        $this->postJson(route('checkins.store'), array_replace($data, ['checkout_time' => '25:00']))
             ->assertUnprocessable()->assertJsonValidationErrors('checkout_time');
         HotelSetting::query()->update(['late_fee_per_hour' => 0]);
         Once::flush();

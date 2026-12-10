@@ -58,14 +58,13 @@ Alpine.data('reservation', options => ({
     savingGuest: false,
     submitting: false,
     editingRates: {},
-    extensionEnabled: options.checkoutTime > '12:00',
+    checkoutDate: options.checkoutDate || '',
     clockTimer: null,
     clockOffset: 0,
     init() {
         this.clockOffset = new Date(this.serverTime).getTime() - Date.now();
         this.refreshClock();
         this.clockTimer = setInterval(() => this.refreshClock(), 30000);
-        this.$watch('extensionEnabled', enabled => { this.checkoutTime = enabled ? '13:00' : '12:00'; });
     },
     destroy() { clearInterval(this.clockTimer); },
     refreshClock() {
@@ -113,12 +112,17 @@ Alpine.data('reservation', options => ({
         ));
     },
     get safeNights() { return Math.min(60, Math.max(1, Number(this.nights) || 1)); },
+    setNights(value) {
+        this.nights = Math.min(60, Math.max(1, Number(value) || 1));
+        this.checkoutDate = this.iso(this.dateFrom(this.safeNights));
+    },
     get selectedServices() {
         return this.serviceItems.map(item => ({ ...item, service: this.services.find(service => String(service.id) === String(item.service_id)) }))
             .filter(item => item.service);
     },
     get servicesTotal() { return this.selectedServices.reduce((sum, item) => sum + item.service.price * (Number(item.qty) || 0), 0); },
     get roomPrice() { return this.selectedRooms.reduce((sum, room) => sum + this.roomRate(room) * this.safeNights, 0); },
+    get extensionEnabled() { return this.checkoutTime > '12:00'; },
     get extensionHours() {
         if (!this.extensionEnabled || !this.checkoutTime) return 0;
         const [hour, minute] = this.checkoutTime.split(':').map(Number);
@@ -147,16 +151,26 @@ Alpine.data('reservation', options => ({
     },
     iso(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; },
     dateLabel(value) { return value.split('-').reverse().join('-'); },
-    get checkoutIso() { return this.iso(this.dateFrom(this.safeNights)); },
+    get checkoutIso() { return this.checkoutDate || this.iso(this.dateFrom(this.safeNights)); },
     set checkoutIso(value) {
-        if (!value) return;
-        const [year, month, day] = value.split('-').map(Number);
-        this.nights = Math.min(60, Math.max(1, Math.round((new Date(year, month - 1, day) - this.dateFrom(0)) / 86400000)));
+        this.checkoutDate = value;
+        this.syncNightsFromCheckout();
+    },
+    syncNightsFromCheckout() {
+        if (!this.checkoutDate) return;
+        const [year, month, day] = this.checkoutDate.split('-').map(Number);
+        this.nights = Math.max(1, Math.round((new Date(year, month - 1, day) - this.dateFrom(0)) / 86400000));
+    },
+    get validSchedule() {
+        return /^\d{4}-\d{2}-\d{2}$/.test(this.checkoutIso || '')
+            && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(this.checkoutTime || '')
+            && this.checkoutIso >= this.checkinDate && this.checkoutIso <= this.iso(this.dateFrom(60))
+            && `${this.checkoutIso}T${this.checkoutTime}` > `${this.today}T${this.nowTime}`;
     },
     get validDetails() {
         return this.guestSaved && this.selectedRooms.length > 0 && Number.isInteger(Number(this.nights)) && this.nights >= 1 && this.nights <= 60
             && /^\d{4}-\d{2}-\d{2}$/.test(this.checkinDate || '') && this.checkinDate <= this.today
-            && this.validRoomRates && this.checkoutTime >= '12:00'
+            && this.validRoomRates && this.validSchedule
             && (!this.extensionEnabled || (this.extensionHours > 0 && (this.hasCustomExtensionFee
                 ? Number.isInteger(Number(this.customExtensionFee)) && Number(this.customExtensionFee) >= 0 && Number(this.customExtensionFee) <= 1000000000
                 : this.extensionRate > 0)))
@@ -177,7 +191,7 @@ Alpine.data('reservation', options => ({
         const payload = {
             guest_id: this.form.guest_id, room_ids: this.roomIds, nights: this.nights,
             room_rates: Object.fromEntries(this.selectedRooms.filter(room => this.roomRates[room.id] !== undefined).map(room => [room.id, this.roomRates[room.id]])),
-            automatic_checkin: true, checkin_date: this.checkinDate, checkout_time: this.extensionEnabled ? this.checkoutTime : '12:00',
+            automatic_checkin: true, checkin_date: this.checkinDate, checkout_date: this.checkoutIso, checkout_time: this.checkoutTime,
             checkout_extension_fee: this.extensionEnabled && this.hasCustomExtensionFee ? Number(this.customExtensionFee) : null,
             services: this.serviceItems.map(item => ({ service_id: item.service_id, qty: item.qty })),
             discount_type: this.discountType, discount_value: this.discountValue || 0,

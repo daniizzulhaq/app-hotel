@@ -57,7 +57,7 @@ class RoomBoardController extends Controller
     {
         $room = $cleaning->markRoomClean($room, $request->user());
 
-        return redirect()->route('board.index', ['status' => $room->status->value])
+        return redirect()->route('board.index', ['status' => RoomStatus::Dibersihkan->value])
             ->with('success', "Kamar {$room->number} sudah dibersihkan. Status kamar: {$room->status->label()}.");
     }
 }

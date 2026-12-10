@@ -27,7 +27,8 @@ class CheckinRequest extends FormRequest
             'nights' => ['required', 'integer', 'min:1', 'max:60'],
             'checkin_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'checkin_time' => ['nullable', 'date_format:H:i'],
-            'checkout_time' => ['nullable', 'date_format:H:i', 'after_or_equal:12:00'],
+            'checkout_date' => ['nullable', 'date_format:Y-m-d'],
+            'checkout_time' => ['nullable', 'date_format:H:i'],
             'checkout_extension_fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'discount_type' => ['nullable', Rule::in(['nominal', 'persen'])],
             'discount_value' => ['nullable', 'numeric', 'min:0', 'max:1000000000', 'decimal:0,2'],
@@ -45,7 +46,7 @@ class CheckinRequest extends FormRequest
         return $this->paymentAttributes() + [
             'room_id' => 'kamar', 'room_ids' => 'pilihan kamar', 'room_ids.*' => 'kamar',
             'guest_id' => 'tamu', 'nights' => 'jumlah malam', 'checkin_time' => 'jam masuk', 'checkout_time' => 'jam cekout',
-            'checkin_date' => 'tanggal cekin',
+            'checkin_date' => 'tanggal cekin', 'checkout_date' => 'tanggal cekout',
             'services' => 'layanan tambahan', 'services.*.service_id' => 'layanan tambahan', 'services.*.qty' => 'jumlah layanan',
             'discount_type' => 'jenis diskon', 'discount_value' => 'diskon', 'paid_in_full' => 'pelunasan',
             'room_rates.*' => 'harga kamar per malam',

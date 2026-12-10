@@ -32,7 +32,7 @@ class RoomCleaningTest extends TestCase
                 ->assertOk()->assertSee('Sudah dibersihkan');
             $this->get(route('board.show', $room))->assertOk()->assertSee('Sudah dibersihkan');
             $this->patch(route('board.clean', $room))
-                ->assertRedirect(route('board.index', ['status' => 'tersedia']))
+                ->assertRedirect(route('board.index', ['status' => 'dibersihkan']))
                 ->assertSessionHas('success');
 
             $this->assertSame(RoomStatus::Tersedia, $room->refresh()->status);
@@ -62,6 +62,31 @@ class RoomCleaningTest extends TestCase
         $this->actingAs($this->housekeeping)->get('/housekeeping')->assertSee('Semua kamar sudah bersih');
     }
 
+    public function test_cleaning_multiple_rooms_keeps_the_remaining_rooms_in_the_cleaning_list(): void
+    {
+        $firstRoom = $this->room('101');
+        $secondRoom = $this->room('102');
+        $firstRoom->update(['status' => RoomStatus::Dibersihkan]);
+        $secondRoom->update(['status' => RoomStatus::Dibersihkan]);
+        $cleaningList = route('board.index', ['status' => 'dibersihkan']);
+
+        $this->actingAs($this->resepsionis)->from($cleaningList)
+            ->patch(route('board.clean', $firstRoom))
+            ->assertRedirect($cleaningList);
+
+        $this->get($cleaningList)
+            ->assertOk()
+            ->assertDontSee(route('board.clean', $firstRoom), false)
+            ->assertSee(route('board.clean', $secondRoom), false);
+
+        $this->from($cleaningList)->patch(route('board.clean', $secondRoom))
+            ->assertRedirect($cleaningList);
+
+        $this->get($cleaningList)->assertOk()->assertDontSee('Sudah dibersihkan');
+        $this->assertSame(RoomStatus::Tersedia, $firstRoom->refresh()->status);
+        $this->assertSame(RoomStatus::Tersedia, $secondRoom->refresh()->status);
+    }
+
     public function test_dirty_room_without_queue_gets_a_completed_cleaning_record_and_cannot_be_finished_twice(): void
     {
         $room = $this->room('101');
@@ -86,7 +111,7 @@ class RoomCleaningTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)->patch(route('board.clean', $room))
-            ->assertRedirect(route('board.index', ['status' => 'dipesan']))->assertSessionHas('success');
+            ->assertRedirect(route('board.index', ['status' => 'dibersihkan']))->assertSessionHas('success');
         $this->assertSame(RoomStatus::Dipesan, $room->refresh()->status);
     }
 
