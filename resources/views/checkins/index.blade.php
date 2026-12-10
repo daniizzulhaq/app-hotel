@@ -1,8 +1,9 @@
 <x-app-layout title="Tamu Cekin">
+    <x-checkout-refresh :at="$nextCheckoutAt" />
     <div class="mx-auto max-w-5xl space-y-4 pb-24 lg:pb-0">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <p class="text-sm text-slate-500">Tamu yang sedang menginap dan transit</p>
+                <p class="text-sm text-slate-500">Tamu yang sedang menginap dan transit. Saat jadwalnya tiba, tamu otomatis masuk daftar Cekout.</p>
                 <p class="mt-1 text-sm font-semibold text-brand-700">{{ $stays->total() }} kamar aktif</p>
             </div>
             <div class="hidden gap-2 lg:flex">

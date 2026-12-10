@@ -21,7 +21,7 @@ class CheckinController extends Controller
 {
     use BuildsRoomOptions;
 
-    public function index(Request $request, BillingCalculator $billing): View
+    public function index(Request $request, BillingCalculator $billing): View|RedirectResponse
     {
         $filters = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
@@ -29,7 +29,7 @@ class CheckinController extends Controller
         ]);
         $date = $filters['date'] ?? null;
         $q = $filters['q'] ?? '';
-        $stays = Stay::query()->active()->with(['guest', 'room.roomType', 'services'])
+        $stays = Stay::query()->inHouse()->with(['guest', 'room.roomType', 'services'])
             ->when($date, fn ($query) => $query->whereDate('checked_in_at', $date))
             ->when($q !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->whereHas('guest', fn ($guest) => $guest->where('name', 'like', '%'.$q.'%'))
@@ -37,7 +37,13 @@ class CheckinController extends Controller
                 ->orWhere('code', 'like', '%'.$q.'%')))
             ->latest('checked_in_at')->paginate(20)->withQueryString();
 
-        return view('checkins.index', compact('stays', 'billing', 'date', 'q'));
+        if ($stays->isEmpty() && $stays->total() > 0) {
+            return redirect()->to($stays->url(1));
+        }
+
+        $nextCheckoutAt = Stay::query()->inHouse()->min('planned_checkout_at');
+
+        return view('checkins.index', compact('stays', 'billing', 'date', 'q', 'nextCheckoutAt'));
     }
 
     public function create(Request $request): View

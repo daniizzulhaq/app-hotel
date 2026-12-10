@@ -60,6 +60,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/cekin/tamu', [CheckinController::class, 'saveGuest'])->name('checkins.guest');
         Route::post('/cekin', [CheckinController::class, 'store'])->name('checkins.store');
         Route::get('/cekout', [CheckoutController::class, 'index'])->name('checkouts.index');
+        Route::patch('/cekout/{stay}/pindahkan', [CheckoutController::class, 'requestCheckout'])->name('checkouts.request');
         Route::get('/cekout/{stay}', [CheckoutController::class, 'show'])->name('checkouts.show');
         Route::post('/cekout/{stay}', [CheckoutController::class, 'store'])->name('checkouts.store');
         Route::patch('/stay/{stay}/jadwal', [StayScheduleController::class, 'update'])->name('stays.schedule');

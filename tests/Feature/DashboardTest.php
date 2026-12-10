@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\Room;
 use App\Models\HotelSetting;
+use App\Models\Room;
+use App\Models\Stay;
 use App\Models\User;
 use App\Support\TransactionCode;
-use App\Models\Stay;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,7 +97,7 @@ class DashboardTest extends TestCase
             ->assertSee('lewat');
     }
 
-    public function test_checkin_summary_matches_active_guests_including_transit_and_previous_day_arrivals(): void
+    public function test_summary_matches_separate_checkin_and_checkout_lists_after_the_date_changes(): void
     {
         $this->travelTo(today()->setTime(15, 0));
         $this->seedHotel();
@@ -110,13 +110,14 @@ class DashboardTest extends TestCase
         $stays = $this->get(route('checkins.index'))->assertOk()->viewData('stays');
         $checkoutStays = $this->get(route('checkouts.index'))->assertOk()->viewData('stays');
 
-        $this->assertSame(5, $stats['checkin_active']);
+        $this->assertSame(1, $stats['checkin_active']);
         $this->assertSame($stays->total(), $stats['checkin_active']);
+        $this->assertSame(4, $stats['checkout_active']);
         $this->assertSame($checkoutStays->total(), $stats['checkout_active']);
-        $this->assertSame(3, $stays->getCollection()->filter(fn ($stay) => $stay->isTransit())->count());
+        $this->assertSame(3, $checkoutStays->getCollection()->filter(fn ($stay) => $stay->isTransit())->count());
     }
 
-    public function test_checkout_tile_counts_two_active_guests_even_when_neither_is_due_today(): void
+    public function test_checkout_tile_excludes_new_guests_until_the_operator_moves_them(): void
     {
         $this->travelTo(today()->setTime(15, 0));
         $this->seedHotel();
@@ -131,19 +132,19 @@ class DashboardTest extends TestCase
         $stays = $this->get(route('checkouts.index'))->assertOk()->viewData('stays');
 
         $this->assertSame(0, $stats['checkout_due']);
-        $this->assertSame(2, $stats['checkout_active']);
+        $this->assertSame(0, $stats['checkout_active']);
         $this->assertSame($stays->total(), $stats['checkout_active']);
         $this->assertMatchesRegularExpression(
-            '~<a href="'.preg_quote(route('checkouts.index'), '~').'"[^>]*>\s*<span[^>]*>Cekout</span>\s*<span[^>]*>2</span>~',
+            '~<a href="'.preg_quote(route('checkouts.index'), '~').'"[^>]*>\s*<span[^>]*>Cekout</span>\s*<span[^>]*>0</span>~',
             $response->getContent(),
         );
 
-        $remaining = 2;
         foreach (Stay::query()->active()->get() as $stay) {
+            $this->patch(route('checkouts.request', $stay))->assertRedirect(route('checkouts.index'));
+            $this->assertSame(1, $this->get(route('dashboard'))->viewData('stats')['checkout_active']);
             $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
-            $remaining--;
-            $this->assertSame($remaining, $this->get(route('dashboard'))->viewData('stats')['checkout_active']);
-            $this->assertSame($remaining, $this->get(route('checkouts.index'))->viewData('stays')->total());
+            $this->assertSame(0, $this->get(route('dashboard'))->viewData('stats')['checkout_active']);
+            $this->assertSame(0, $this->get(route('checkouts.index'))->viewData('stays')->total());
         }
     }
 

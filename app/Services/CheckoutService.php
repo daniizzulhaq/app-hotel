@@ -28,6 +28,22 @@ class CheckoutService
         private readonly PaymentService $payments,
     ) {}
 
+    public function requestCheckout(Stay $stay): Stay
+    {
+        return DB::transaction(function () use ($stay) {
+            $stay = Stay::query()->whereKey($stay->id)->lockForUpdate()->firstOrFail();
+            if ($stay->status !== StayStatus::Aktif) {
+                throw new BusinessException("Stay {$stay->code} sudah cekout.");
+            }
+
+            if ($stay->checkout_requested_at === null) {
+                $stay->update(['checkout_requested_at' => now()]);
+            }
+
+            return $stay;
+        });
+    }
+
     /**
      * @return array{stay: Stay, paid: int, change: int}
      */

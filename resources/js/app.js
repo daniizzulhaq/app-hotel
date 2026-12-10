@@ -10,6 +10,16 @@ const serverTimeMeta = document.querySelector('meta[name="server-time"]');
 const clockOffset = serverTimeMeta ? new Date(serverTimeMeta.content).getTime() - Date.now() : 0;
 const serverNow = () => Date.now() + clockOffset;
 
+// Perbarui daftar dan angka saat jadwal cekout berikutnya tiba.
+Alpine.data('checkoutRefresh', deadline => ({
+    timer: null,
+    init() {
+        const remaining = new Date(deadline).getTime() - serverNow();
+        this.timer = setTimeout(() => window.location.reload(), Math.max(1000, Math.min(remaining + 100, 2147483647)));
+    },
+    destroy() { clearTimeout(this.timer); },
+}));
+
 const formatDuration = (totalSeconds) => {
     const h = Math.floor(totalSeconds / 3600);
     const m = Math.floor((totalSeconds % 3600) / 60);

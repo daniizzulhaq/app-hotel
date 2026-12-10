@@ -22,6 +22,7 @@ class Stay extends Model
         'checked_in_at',
         'planned_checkout_at',
         'checked_out_at',
+        'checkout_requested_at',
         'duration',
         'room_price',
         'nightly_rate',
@@ -47,6 +48,7 @@ class Stay extends Model
             'checked_in_at' => 'datetime',
             'planned_checkout_at' => 'datetime',
             'checked_out_at' => 'datetime',
+            'checkout_requested_at' => 'datetime',
             'duration' => 'integer',
             'room_price' => 'integer',
             'nightly_rate' => 'integer',
@@ -127,5 +129,19 @@ class Stay extends Model
     public function scopeOfType(Builder $query, StayType $type): void
     {
         $query->where('type', $type->value);
+    }
+
+    /** Masih menginap, belum waktunya cekout dan belum dipindahkan operator. */
+    public function scopeInHouse(Builder $query): void
+    {
+        $query->active()->whereNull('checkout_requested_at')->where('planned_checkout_at', '>', now());
+    }
+
+    /** Menunggu operator memproses cekout, sesuai jadwal atau permintaan lebih awal. */
+    public function scopeAwaitingCheckout(Builder $query): void
+    {
+        $query->active()->where(fn (Builder $q) => $q
+            ->where('planned_checkout_at', '<=', now())
+            ->orWhereNotNull('checkout_requested_at'));
     }
 }

@@ -42,7 +42,11 @@
                 <a href="{{ route('stays.payment', $stay) }}" class="btn w-full bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700 sm:col-span-2 sm:text-sm">Bayar sisa</a>
             @endif
             <a href="{{ route('stays.invoice', $stay) }}" class="btn-secondary px-2 text-xs sm:text-sm"><x-icon name="document-text" class="h-4 w-4 shrink-0" /><span>Invoice{{ $stay->invoice_group ? ' gabungan' : '' }}</span></a>
-            <a href="{{ route('checkouts.show', $stay) }}" class="btn-primary px-2 text-xs sm:text-sm"><x-icon name="arrow-out" class="h-4 w-4 shrink-0" /> Cekout</a>
+            <form method="POST" action="{{ route('checkouts.request', $stay) }}" class="sm:col-span-2">
+                @csrf
+                @method('PATCH')
+                <button type="submit" class="btn-primary w-full px-2 text-xs sm:text-sm"><x-icon name="arrow-out" class="h-4 w-4 shrink-0" /> Pindahkan ke Cekout</button>
+            </form>
         </div>
     </div>
 </article>

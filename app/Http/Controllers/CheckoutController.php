@@ -16,13 +16,13 @@ use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
-    /** Daftar kamar terisi (stay aktif) yang bisa dicekout. */
+    /** Daftar tamu yang sudah waktunya cekout atau dipindahkan operator. */
     public function index(Request $request): View|RedirectResponse
     {
         $type = $request->enum('type', StayType::class);
 
         $stays = Stay::query()
-            ->active()
+            ->awaitingCheckout()
             ->with(['guest:id,name,phone', 'room:id,number,room_type_id', 'room.roomType:id,name'])
             ->when($type, fn ($q) => $q->ofType($type))
             ->when($request->query('q'), fn ($q, $term) => $q->where(fn ($q) => $q
@@ -41,7 +41,16 @@ class CheckoutController extends Controller
             'stays' => $stays,
             'type' => $type,
             'warnMinutes' => HotelSetting::current()->transit_warning_minutes,
+            'nextCheckoutAt' => Stay::query()->inHouse()->min('planned_checkout_at'),
         ]);
+    }
+
+    public function requestCheckout(Stay $stay, CheckoutService $checkouts): RedirectResponse
+    {
+        $stay = $checkouts->requestCheckout($stay);
+
+        return redirect()->route('checkouts.index')
+            ->with('success', "Kamar {$stay->room->number} dipindahkan ke daftar Cekout. Silakan periksa tagihan dan proses cekout.");
     }
 
     public function show(Stay $stay, BillingCalculator $billing): View|RedirectResponse

@@ -1,4 +1,5 @@
 <x-app-layout title="Dashboard" :mobile-title="false">
+    <x-checkout-refresh :at="$stats['next_checkout_at']" />
     @php
         $incomeTotal = max(1, $income['menginap'] + $income['transit']);
     @endphp
