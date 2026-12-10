@@ -29,10 +29,7 @@ class DashboardService
         $count = fn (RoomStatus $status): int => (int) ($roomCounts[$status->value] ?? 0);
 
         return [
-            'checkin_today' => Stay::query()
-                ->ofType(StayType::Menginap)
-                ->whereDate('checked_in_at', $today)
-                ->count(),
+            'checkin_active' => Stay::query()->active()->count(),
             'bookings_arriving' => Booking::query()
                 ->where('status', BookingStatus::Pending->value)
                 ->whereDate('check_in_date', $today)

@@ -17,7 +17,7 @@
     {{-- Kotak ringkasan (gaya aplikasi mobile) --}}
     @php
         $tiles = [
-            ['Cekin', $stats['checkin_today'], route('checkins.index')],
+            ['Cekin', $stats['checkin_active'], route('checkins.index')],
             ['Cekout', $stats['checkout_due'], route('checkouts.index')],
             ['Terisi', $stats['rooms']['terisi'], route('board.index', ['status' => 'terisi'])],
             ['Tersedia', $stats['rooms']['tersedia'], route('board.index', ['status' => 'tersedia'])],

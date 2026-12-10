@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Room;
+use App\Models\HotelSetting;
 use App\Models\User;
 use App\Support\TransactionCode;
 use App\Models\Stay;
@@ -10,11 +11,12 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Concerns\SeedsHotel;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SeedsHotel;
 
     public function test_seeder_creates_required_master_data(): void
     {
@@ -68,7 +70,7 @@ class DashboardTest extends TestCase
             ->assertSee('Rina Resepsionis')
             ->assertSeeInOrder(['Cekin', 'Cekout', 'Terisi', 'Tersedia', 'Dibersihkan'])
             ->assertSee('Pendapatan Hari Ini')
-            ->assertSee('Hotel Nusantara')
+            ->assertSee(HotelSetting::current()->name)
             ->assertSee('101')
             ->assertSee('302');
 
@@ -93,6 +95,50 @@ class DashboardTest extends TestCase
             ->assertSee('Booking datang — Kamar 203')
             ->assertSee('Transit Kamar 202')
             ->assertSee('lewat');
+    }
+
+    public function test_checkin_summary_matches_active_guests_including_transit_and_previous_day_arrivals(): void
+    {
+        $this->travelTo(today()->setTime(15, 0));
+        $this->seedHotel();
+        $this->seed(DemoSeeder::class);
+        $this->actingAs($this->resepsionis);
+
+        // Tamu tetap aktif meskipun tanggal sudah berganti.
+        $this->travel(1)->days();
+        $stats = $this->get(route('dashboard'))->assertOk()->viewData('stats');
+        $stays = $this->get(route('checkins.index'))->assertOk()->viewData('stays');
+
+        $this->assertSame(5, $stats['checkin_active']);
+        $this->assertSame($stays->total(), $stats['checkin_active']);
+        $this->assertSame(3, $stays->getCollection()->filter(fn ($stay) => $stay->isTransit())->count());
+    }
+
+    public function test_checkin_summary_is_zero_after_todays_two_guests_check_out(): void
+    {
+        $this->travelTo(today()->setTime(1, 0));
+        $this->seedHotel();
+        $this->actingAs($this->resepsionis)->post(route('checkins.store'), [
+            'guest_id' => $this->guest()->id,
+            'room_ids' => [$this->room('101')->id, $this->room('102')->id],
+            'nights' => 1, 'checkout_date' => today()->toDateString(), 'checkout_time' => '12:00',
+            'paid_in_full' => true, 'payment_method' => 'qris',
+        ])->assertSessionHas('success');
+
+        $this->assertSame(2, $this->get(route('dashboard'))->viewData('stats')['checkin_active']);
+        $this->assertSame(2, $this->get(route('checkins.index'))->viewData('stays')->total());
+
+        foreach (Stay::query()->get() as $stay) {
+            $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])
+                ->assertSessionHas('success');
+        }
+
+        $stats = $this->get(route('dashboard'))->assertOk()->viewData('stats');
+        $stays = $this->get(route('checkins.index'))->assertOk()->assertSee('Belum ada tamu cekin')->viewData('stays');
+
+        $this->assertSame(0, $stats['checkin_active']);
+        $this->assertSame($stays->total(), $stats['checkin_active']);
+        $this->assertSame(2, Stay::query()->whereDate('checked_in_at', today())->count());
     }
 
     public function test_room_detail_page_shows_active_stay(): void
