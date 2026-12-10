@@ -108,10 +108,43 @@ class DashboardTest extends TestCase
         $this->travel(1)->days();
         $stats = $this->get(route('dashboard'))->assertOk()->viewData('stats');
         $stays = $this->get(route('checkins.index'))->assertOk()->viewData('stays');
+        $checkoutStays = $this->get(route('checkouts.index'))->assertOk()->viewData('stays');
 
         $this->assertSame(5, $stats['checkin_active']);
         $this->assertSame($stays->total(), $stats['checkin_active']);
+        $this->assertSame($checkoutStays->total(), $stats['checkout_active']);
         $this->assertSame(3, $stays->getCollection()->filter(fn ($stay) => $stay->isTransit())->count());
+    }
+
+    public function test_checkout_tile_counts_two_active_guests_even_when_neither_is_due_today(): void
+    {
+        $this->travelTo(today()->setTime(15, 0));
+        $this->seedHotel();
+        $this->actingAs($this->resepsionis)->post(route('checkins.store'), [
+            'guest_id' => $this->guest()->id,
+            'room_ids' => [$this->room('101')->id, $this->room('102')->id],
+            'nights' => 2, 'paid_in_full' => true, 'payment_method' => 'qris',
+        ])->assertSessionHas('success');
+
+        $response = $this->get(route('dashboard'))->assertOk();
+        $stats = $response->viewData('stats');
+        $stays = $this->get(route('checkouts.index'))->assertOk()->viewData('stays');
+
+        $this->assertSame(0, $stats['checkout_due']);
+        $this->assertSame(2, $stats['checkout_active']);
+        $this->assertSame($stays->total(), $stats['checkout_active']);
+        $this->assertMatchesRegularExpression(
+            '~<a href="'.preg_quote(route('checkouts.index'), '~').'"[^>]*>\s*<span[^>]*>Cekout</span>\s*<span[^>]*>2</span>~',
+            $response->getContent(),
+        );
+
+        $remaining = 2;
+        foreach (Stay::query()->active()->get() as $stay) {
+            $this->post(route('checkouts.store', $stay), ['payment_method' => 'qris'])->assertSessionHas('success');
+            $remaining--;
+            $this->assertSame($remaining, $this->get(route('dashboard'))->viewData('stats')['checkout_active']);
+            $this->assertSame($remaining, $this->get(route('checkouts.index'))->viewData('stays')->total());
+        }
     }
 
     public function test_checkin_summary_is_zero_after_todays_two_guests_check_out(): void

@@ -17,7 +17,7 @@ use Illuminate\View\View;
 class CheckoutController extends Controller
 {
     /** Daftar kamar terisi (stay aktif) yang bisa dicekout. */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $type = $request->enum('type', StayType::class);
 
@@ -32,6 +32,10 @@ class CheckoutController extends Controller
             ->orderBy('planned_checkout_at')
             ->paginate(15)
             ->withQueryString();
+
+        if ($stays->isEmpty() && $stays->total() > 0) {
+            return redirect()->to($stays->url(1));
+        }
 
         return view('checkouts.index', [
             'stays' => $stays,

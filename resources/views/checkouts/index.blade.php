@@ -1,4 +1,6 @@
 <x-app-layout title="Cekout">
+    @php $filtered = request()->filled('q') || request()->filled('type'); @endphp
+    <p class="mb-3 text-sm font-semibold text-brand-700">{{ $stays->total() }} tamu aktif{{ $filtered ? ' sesuai filter' : ' yang bisa dicekout' }}</p>
     <div class="mb-4 flex flex-wrap items-end gap-3">
         <x-search-bar :action="route('checkouts.index')" placeholder="Cari kamar, nama tamu, atau kode…" class="flex-1">
             <select name="type" class="form-input w-auto" aria-label="Jenis sewa">
@@ -41,8 +43,11 @@
         @empty
             <div class="card p-10 text-center sm:col-span-2 xl:col-span-3">
                 <x-icon name="check-circle" class="mx-auto mb-3 h-12 w-12 text-emerald-400" />
-                <p class="font-semibold text-slate-700">Tidak ada kamar terisi</p>
-                <p class="text-sm text-slate-500">Belum ada tamu yang perlu dicekout.</p>
+                <p class="font-semibold text-slate-700">{{ $filtered ? 'Tamu tidak ditemukan' : 'Tidak ada kamar terisi' }}</p>
+                <p class="text-sm text-slate-500">{{ $filtered ? 'Tidak ada tamu aktif yang sesuai pencarian atau jenis sewa yang dipilih.' : 'Belum ada tamu yang perlu dicekout.' }}</p>
+                @if ($filtered)
+                    <a href="{{ route('checkouts.index') }}" class="btn-primary mt-4">Tampilkan semua tamu aktif</a>
+                @endif
             </div>
         @endforelse
     </div>

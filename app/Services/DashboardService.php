@@ -27,9 +27,11 @@ class DashboardService
             ->pluck('total', 'status');
 
         $count = fn (RoomStatus $status): int => (int) ($roomCounts[$status->value] ?? 0);
+        $activeStays = Stay::query()->active()->count();
 
         return [
-            'checkin_active' => Stay::query()->active()->count(),
+            'checkin_active' => $activeStays,
+            'checkout_active' => $activeStays,
             'bookings_arriving' => Booking::query()
                 ->where('status', BookingStatus::Pending->value)
                 ->whereDate('check_in_date', $today)

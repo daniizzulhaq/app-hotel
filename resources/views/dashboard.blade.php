@@ -18,7 +18,7 @@
     @php
         $tiles = [
             ['Cekin', $stats['checkin_active'], route('checkins.index')],
-            ['Cekout', $stats['checkout_due'], route('checkouts.index')],
+            ['Cekout', $stats['checkout_active'], route('checkouts.index')],
             ['Terisi', $stats['rooms']['terisi'], route('board.index', ['status' => 'terisi'])],
             ['Tersedia', $stats['rooms']['tersedia'], route('board.index', ['status' => 'tersedia'])],
             ['Dibersihkan', $stats['rooms']['dibersihkan'], route('board.index', ['status' => 'dibersihkan'])],
