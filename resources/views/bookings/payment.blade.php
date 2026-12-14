@@ -11,6 +11,10 @@
                 <p class="mt-1 text-sm text-slate-500">{{ tanggal($booking->check_in_date, 'd-m-Y') }} → {{ tanggal($booking->check_out_date, 'd-m-Y') }}</p>
             </div>
             <dl class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
+                @if ($bill['discount_amount'] > 0)
+                    <div class="flex justify-between gap-3"><dt>Harga kamar sebelum diskon</dt><dd class="tabular-nums">{{ rupiah($bill['gross_total']) }}</dd></div>
+                    <div class="flex justify-between gap-3 text-emerald-700"><dt>Diskon</dt><dd class="tabular-nums">− {{ rupiah($bill['discount_amount']) }}</dd></div>
+                @endif
                 <div class="flex justify-between gap-3"><dt>Total kamar</dt><dd class="font-bold tabular-nums" data-booking-total>{{ rupiah($bill['total']) }}</dd></div>
                 <div class="flex justify-between gap-3 text-emerald-700"><dt>Sudah dibayar</dt><dd class="font-bold tabular-nums" data-booking-paid>{{ rupiah($bill['paid']) }}</dd></div>
                 <div class="flex justify-between gap-3 border-t border-slate-200 pt-3 font-bold {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}"><dt>Sisa pembayaran</dt><dd class="tabular-nums" data-booking-due>{{ rupiah($bill['due']) }}</dd></div>

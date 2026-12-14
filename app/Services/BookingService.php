@@ -67,7 +67,9 @@ class BookingService
 
                 return [$room->id => $this->billing->estimateMenginap($room->roomType, $nights)['total']];
             });
-            $total = (int) $prices->sum();
+            $grossTotal = (int) $prices->sum();
+            $discount = $this->billing->discount($grossTotal, $data['discount_type'] ?? 'nominal', (float) ($data['discount_value'] ?? 0));
+            $total = $grossTotal - $discount;
             $dp = (int) ($data['down_payment'] ?? 0);
             if ($dp > $total) {
                 throw new BusinessException('DP tidak boleh melebihi total tagihan booking.');
@@ -87,15 +89,20 @@ class BookingService
             $bookings = new Collection;
             $invoiceGroup = $rooms->count() > 1 ? (string) Str::uuid() : null;
             $cumulativePrice = 0;
+            $allocatedDiscount = 0;
             $allocated = 0;
             foreach ($rooms as $room) {
                 $cumulativePrice += $prices[$room->id];
-                $cumulativeDp = $total > 0 ? (int) round($dp * $cumulativePrice / $total) : 0;
+                $cumulativeDiscount = $grossTotal > 0 ? (int) round($discount * $cumulativePrice / $grossTotal) : 0;
+                $roomDiscount = $cumulativeDiscount - $allocatedDiscount;
+                $allocatedDiscount = $cumulativeDiscount;
+                $cumulativeDp = $total > 0 ? (int) round($dp * ($cumulativePrice - $cumulativeDiscount) / $total) : 0;
                 $allocation = $cumulativeDp - $allocated;
                 $allocated = $cumulativeDp;
                 $bookings->push($this->create(array_replace($data, [
                     'guest_id' => $guestId, 'room_id' => $room->id,
                     'invoice_group' => $invoiceGroup,
+                    'discount_amount' => $roomDiscount,
                     'down_payment' => $allocation, 'received' => $allocation,
                 ]), $user));
             }
@@ -159,10 +166,17 @@ class BookingService
 
             $dp = (int) ($data['down_payment'] ?? 0);
 
+            $nights = (int) Carbon::parse($data['check_in_date'])->diffInDays(Carbon::parse($data['check_out_date']));
+            $gross = $this->billing->estimateMenginap($room->roomType, $nights)['total'];
+            $discount = $data['discount_amount'] ?? $this->billing->discount(
+                $gross, $data['discount_type'] ?? 'nominal', (float) ($data['discount_value'] ?? 0),
+            );
+
             $booking = Booking::query()->create([
                 'code' => TransactionCode::next(TransactionCode::BOOKING, Booking::class),
                 'invoice_group' => $data['invoice_group'] ?? null,
                 'nightly_rate' => $room->roomType->price_per_night,
+                'discount_amount' => $discount,
                 'guest_id' => $data['guest_id'],
                 'room_id' => $room->id,
                 'check_in_date' => $data['check_in_date'],
@@ -210,19 +224,28 @@ class BookingService
 
             $this->assertRoomBookable($room, $data['check_in_date'], $data['check_out_date'], $booking->id);
 
+            $nightlyRate = $oldRoomId === $room->id ? $booking->nightly_rate : $room->roomType->price_per_night;
+            $discount = $booking->discount_amount;
+            if (array_key_exists('discount_value', $data)) {
+                $nights = (int) Carbon::parse($data['check_in_date'])->diffInDays(Carbon::parse($data['check_out_date']));
+                $gross = $this->billing->estimateMenginap($room->roomType, $nights, nightlyRate: $nightlyRate)['total'];
+                $discount = $this->billing->discount($gross, $data['discount_type'] ?? 'nominal', (float) ($data['discount_value'] ?? 0));
+            }
+
             $booking->update([
                 'guest_id' => $data['guest_id'],
                 'room_id' => $room->id,
                 'check_in_date' => $data['check_in_date'],
                 'check_out_date' => $data['check_out_date'],
                 'notes' => $data['notes'] ?? null,
-                'nightly_rate' => $oldRoomId === $room->id ? $booking->nightly_rate : $room->roomType->price_per_night,
+                'nightly_rate' => $nightlyRate,
+                'discount_amount' => $discount,
             ]);
 
             // Reload the selected room if the booking was moved to another room.
             $booking->setRelation('room', $room);
             if ($booking->down_payment > $this->billing->forBooking($booking)['total']) {
-                throw new BusinessException('Total booking baru kurang dari pembayaran yang sudah diterima. Periksa tanggal atau pilihan kamar.');
+                throw new BusinessException('Total booking baru kurang dari pembayaran yang sudah diterima. Periksa tanggal, pilihan kamar, atau diskon.');
             }
 
             $rooms->each(fn (Room $r) => $this->syncRoom($r));

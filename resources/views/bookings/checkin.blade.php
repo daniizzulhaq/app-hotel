@@ -8,7 +8,7 @@
               get extensionHours() { const [h, m] = (this.checkoutTime || '12:00').split(':').map(Number); return Math.max(0, Math.ceil((h * 60 + m - 720) / 60)) },
               get hasCustomExtensionFee() { return this.customExtensionFee !== '' && this.customExtensionFee !== null },
               get extensionFee() { return this.extensionHours > 0 ? (this.hasCustomExtensionFee ? Number(this.customExtensionFee) || 0 : this.extensionHours * this.extensionRate) : 0 },
-              get total() { return this.roomPrice + this.extensionFee },
+              get total() { return Math.max(0, this.roomPrice + this.extensionFee - {{ $booking->discount_amount }}) },
               get remaining() { return Math.max(0, this.total - {{ $booking->down_payment }}) },
               get payAmount() { return this.settleBalance === '1' ? this.remaining : 0 }
           }">
@@ -49,6 +49,9 @@
             <dl class="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
                 <div class="flex justify-between"><dt>Kamar {{ $nights }} malam</dt><dd class="tabular-nums">{{ rupiah($estimate['room_price']) }}</dd></div>
                 <div x-show="extensionHours > 0" x-cloak class="flex justify-between"><dt>Perpanjangan cekout <span x-text="extensionHours"></span> jam</dt><dd class="tabular-nums" x-text="rupiah(extensionFee)"></dd></div>
+                @if ($booking->discount_amount > 0)
+                    <div class="flex justify-between text-emerald-700"><dt>Diskon booking</dt><dd class="tabular-nums">− {{ rupiah($booking->discount_amount) }}</dd></div>
+                @endif
                 <div class="flex justify-between text-base font-bold"><dt>Total estimasi</dt><dd class="tabular-nums" x-text="rupiah(total)"></dd></div>
                 <div class="flex justify-between text-emerald-700"><dt>DP booking (terbawa)</dt><dd class="tabular-nums">− {{ rupiah($booking->down_payment) }}</dd></div>
                 <div class="flex justify-between font-semibold"><dt>Sisa</dt><dd class="tabular-nums" x-text="rupiah(remaining)"></dd></div>

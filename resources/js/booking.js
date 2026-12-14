@@ -1,6 +1,25 @@
 import Alpine from 'alpinejs';
 import { guestState } from './checkin';
 
+const discountAmount = (gross, type, value) => Math.round(type === 'persen' ? gross * Number(value || 0) / 100 : Number(value || 0));
+const validDiscount = (gross, type, value) => {
+    const amount = Number(value || 0);
+    return Number.isFinite(amount) && amount >= 0 && amount <= 1000000000
+        && Math.abs(amount * 100 - Math.round(amount * 100)) < 0.00001
+        && (type !== 'persen' || amount <= 100) && discountAmount(gross, type, value) <= gross;
+};
+
+Alpine.data('bookingDiscount', options => ({
+    ...options,
+    get nights() { return Math.max(0, Math.round((Date.parse(this.checkOut) - Date.parse(this.checkIn)) / 86400000)) || 0; },
+    get grossTotal() { return (this.rates[this.roomId] || 0) * this.nights; },
+    get discountAmount() { return discountAmount(this.grossTotal, this.discountType, this.discountValue); },
+    get validDiscount() { return validDiscount(this.grossTotal, this.discountType, this.discountValue); },
+    get total() { return Math.max(0, this.grossTotal - this.discountAmount); },
+    get balance() { return Math.max(0, this.total - this.paid); },
+    get canSubmit() { return this.nights > 0 && this.validDiscount && this.total >= this.paid; },
+}));
+
 Alpine.data('bookingReservation', options => ({
     ...guestState(options.guest, options.searchUrl),
     ...options,
@@ -24,11 +43,14 @@ Alpine.data('bookingReservation', options => ({
     get validDates() { return this.checkIn >= this.today && this.nights > 0; },
     get availabilityCurrent() { return this.validDates && !this.loadingRooms && !this.roomError && this.searchedDates === this.datesKey; },
     get selectedRooms() { return this.rooms.filter(room => this.roomIds.includes(String(room.id))); },
-    get total() { return this.selectedRooms.reduce((sum, room) => sum + room.price_per_night * this.nights, 0); },
+    get grossTotal() { return this.selectedRooms.reduce((sum, room) => sum + room.price_per_night * this.nights, 0); },
+    get discountAmount() { return discountAmount(this.grossTotal, this.discountType, this.discountValue); },
+    get validDiscount() { return validDiscount(this.grossTotal, this.discountType, this.discountValue); },
+    get total() { return Math.max(0, this.grossTotal - this.discountAmount); },
     get dpAmount() { return Math.max(0, Number(this.dp) || 0); },
     get validDp() { return Number.isInteger(Number(this.dp || 0)) && Number(this.dp || 0) >= 0 && this.dpAmount <= this.total; },
     get balance() { return Math.max(0, this.total - this.dpAmount); },
-    get canSubmit() { return this.availabilityCurrent && this.selectedRooms.length > 0 && this.validDp && !this.submitting; },
+    get canSubmit() { return this.availabilityCurrent && this.selectedRooms.length > 0 && this.validDiscount && this.validDp && !this.submitting; },
     pick(item) {
         this.form = {
             guest_id: item.id, id_type: item.id_type || '', id_number: item.id_number || '',

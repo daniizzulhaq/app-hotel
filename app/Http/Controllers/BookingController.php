@@ -236,7 +236,7 @@ class BookingController extends Controller
         return view('bookings.checkin', [
             'booking' => $booking,
             'nights' => $nights,
-            'estimate' => $billing->estimateMenginap($booking->room->roomType, $nights, nightlyRate: $booking->nightly_rate),
+            'estimate' => $billing->estimateMenginap($booking->room->roomType, $nights, discount: $booking->discount_amount, nightlyRate: $booking->nightly_rate),
             'planned' => $billing->plannedCheckout(now(), $nights),
             'methods' => PaymentMethod::options(),
         ]);

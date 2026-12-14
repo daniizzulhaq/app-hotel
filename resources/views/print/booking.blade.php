@@ -30,7 +30,11 @@
             <tr><td class="muted">Durasi</td><td>{{ $roomBooking->nights() }} malam</td></tr>
         </table>
         <table class="items">
-            <tr><td>Harga kamar<br>{{ $roomBooking->nights() }} malam × {{ rupiah($roomBooking->nightly_rate ?? $roomBooking->room->roomType->price_per_night) }}</td><td class="right">{{ rupiah($roomBill['total']) }}</td></tr>
+            <tr><td>Harga kamar<br>{{ $roomBooking->nights() }} malam × {{ rupiah($roomBooking->nightly_rate ?? $roomBooking->room->roomType->price_per_night) }}</td><td class="right">{{ rupiah($roomBill['gross_total']) }}</td></tr>
+            @if ($roomBill['discount_amount'] > 0)
+                <tr><td>Diskon</td><td class="right">− {{ rupiah($roomBill['discount_amount']) }}</td></tr>
+                <tr class="bold"><td>Total setelah diskon</td><td class="right">{{ rupiah($roomBill['total']) }}</td></tr>
+            @endif
             <tr><td>DP / dibayar</td><td class="right">{{ rupiah($roomBill['paid']) }}</td></tr>
             @if ($roomBooking->status !== \App\Enums\BookingStatus::Cancelled)
                 <tr class="bold"><td>Sisa kamar {{ $roomBooking->room->number }}</td><td class="right">{{ rupiah($roomBill['due']) }}</td></tr>

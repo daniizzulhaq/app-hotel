@@ -15,6 +15,7 @@ class Booking extends Model
         'code',
         'invoice_group',
         'nightly_rate',
+        'discount_amount',
         'guest_id',
         'room_id',
         'check_in_date',
@@ -32,6 +33,7 @@ class Booking extends Model
             'check_out_date' => 'date',
             'down_payment' => 'integer',
             'nightly_rate' => 'integer',
+            'discount_amount' => 'integer',
             'status' => BookingStatus::class,
         ];
     }

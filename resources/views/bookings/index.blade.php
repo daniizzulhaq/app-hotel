@@ -48,6 +48,7 @@
                     @if ($bill)
                         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <span class="text-slate-500">Total {{ rupiah($bill['total']) }}</span>
+                            @if ($bill['discount_amount'] > 0)<span class="text-emerald-700">Diskon {{ rupiah($bill['discount_amount']) }}</span>@endif
                             <span class="font-semibold {{ $bill['due'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ $bill['due'] > 0 ? 'Sisa '.rupiah($bill['due']) : 'Lunas' }}</span>
                         </div>
                     @endif

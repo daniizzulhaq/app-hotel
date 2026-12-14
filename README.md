@@ -75,7 +75,10 @@ Semua akun memakai password **`password`**. Segera ganti setelah login pertama (
   jam keluar yang melewati tengah malam otomatis dihitung keesokan hari. Harga khusus per kamar
   berlaku untuk reservasi tersebut. Layanan tercatat satu kali dan dibayar bersama harga transit.
 - **Booking:** satu form dengan urutan pilihan banyak kamar (harga termurah ke termahal), data tamu,
-  lalu DP dan sisa pembayaran. Data tamu dan seluruh kamar tersimpan sekaligus; pencarian tanggal
+  lalu diskon nominal/persen, DP dan sisa pembayaran. Diskon dihitung dari total harga kamar,
+  dibagi proporsional ke tiap kamar, dan disimpan sebagai nominal rupiah tetap. Diskon bisa diubah
+  melalui Ubah Booking selama status menunggu, tampil di invoice, dan ikut terbawa saat cekin.
+  DP tidak boleh melebihi total setelah diskon. Data tamu dan seluruh kamar tersimpan sekaligus; pencarian tanggal
   tidak menghapus isian tamu. DP total dibagi proporsional ke tiap kamar dan pembayaran sisa bisa
   dilanjutkan per kamar. Badge merah pada menu Booking menghitung booking yang menunggu cekin;
   angka berkurang setelah pembatalan atau cekin. Tanggal tidak boleh bentrok dengan booking/tamu lain di kamar yang sama. DP masuk kas

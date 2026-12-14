@@ -126,7 +126,7 @@ class CheckinService
             $nights = max(1, (int) today()->diffInDays($booking->check_out_date));
             [$checkedInAt, $planned] = $this->schedule($room, $data, $nights, $booking->id);
             $estimate = $this->billing->estimateMenginap(
-                $room->roomType, $nights, 0, $planned->format('H:i'), 0, $booking->nightly_rate,
+                $room->roomType, $nights, 0, $planned->format('H:i'), $booking->discount_amount, $booking->nightly_rate,
                 isset($data['checkout_extension_fee']) ? (int) $data['checkout_extension_fee'] : null,
             );
             $extra = array_key_exists('settle_balance', $data)
@@ -148,6 +148,7 @@ class CheckinService
                 'duration' => $nights,
                 'room_price' => $estimate['room_price'],
                 'nightly_rate' => $booking->nightly_rate ?? $room->roomType->price_per_night,
+                'discount_amount' => $estimate['discount_amount'],
                 'checkout_extension_hours' => $estimate['checkout_extension_hours'],
                 'checkout_extension_fee' => $estimate['checkout_extension_fee'],
                 'tax' => $estimate['tax'],

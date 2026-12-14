@@ -19,6 +19,7 @@
             'rooms' => $roomOptions, 'roomIds' => array_map('strval', old('room_ids', old('room_id') ? [old('room_id')] : [])),
             'checkIn' => $from, 'checkOut' => $to, 'today' => today()->toDateString(),
             'searchedDates' => $valid ? $from.'/'.$to : '', 'dp' => old('down_payment', ''),
+            'discountType' => old('discount_type', 'nominal'), 'discountValue' => old('discount_value', ''),
         ];
         $hs = \App\Models\HotelSetting::current();
     @endphp
@@ -121,10 +122,14 @@
                     <div class="flex justify-between gap-3 py-2"><span class="text-slate-600" x-text="'Kamar ' + room.number"></span><span class="font-semibold tabular-nums" x-text="rupiah(room.price_per_night * nights)"></span></div>
                 </template>
             </div>
-            <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Total harga kamar</span><span class="text-lg font-bold tabular-nums" x-text="rupiah(total)"></span></div>
+            <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Total harga kamar</span><span class="font-semibold tabular-nums" x-text="rupiah(grossTotal)"></span></div>
+            <x-booking-discount />
+            <p class="text-xs text-slate-500">Diskon berlaku untuk seluruh kamar pilihan dan dibagi sesuai harga tiap kamar.</p>
+            <div x-show="discountAmount > 0" x-cloak class="flex justify-between gap-3 text-sm text-emerald-700"><span>Diskon</span><span class="tabular-nums" x-text="'− ' + rupiah(discountAmount)"></span></div>
+            <div class="flex justify-between gap-3 text-sm" aria-live="polite"><span class="font-semibold">Total tagihan</span><span class="text-lg font-bold tabular-nums" x-text="rupiah(total)"></span></div>
             <x-field label="DP / pembayaran awal (opsional)" name="down_payment" type="number" min="0" step="1" prefix="Rp" inputmode="numeric" x-model="dp" x-bind:max="total" placeholder="0" hint="DP berlaku untuk total kamar yang dipilih dan dibagi sesuai harga tiap kamar." />
             <div class="flex justify-between gap-3 rounded-xl bg-rose-50 p-3 text-sm"><span class="text-slate-600">Sisa pembayaran</span><span class="font-bold tabular-nums text-rose-600" x-text="rupiah(balance)"></span></div>
-            <p x-show="!validDp" x-cloak class="text-sm text-rose-600" role="alert">DP harus berupa rupiah utuh, minimal nol dan tidak melebihi total harga kamar.</p>
+            <p x-show="!validDp" x-cloak class="text-sm text-rose-600" role="alert">DP harus berupa rupiah utuh, minimal nol dan tidak melebihi total tagihan setelah diskon.</p>
             <div x-show="dpAmount > 0" x-cloak>
                 <x-payment-fields :methods="$methods" amount="dpAmount" label="Metode bayar DP" :step="1" />
             </div>

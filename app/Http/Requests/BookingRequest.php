@@ -25,6 +25,8 @@ class BookingRequest extends FormRequest
             'check_in_date' => ['required', 'date', $creating ? 'after_or_equal:today' : 'date'],
             'check_out_date' => ['required', 'date', 'after:check_in_date'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'discount_type' => ['nullable', Rule::in(['nominal', 'persen'])],
+            'discount_value' => ['nullable', 'numeric', 'min:0', 'max:1000000000', 'decimal:0,2'],
         ];
 
         if ($creating) {
@@ -38,7 +40,10 @@ class BookingRequest extends FormRequest
 
     public function attributes(): array
     {
-        return $this->paymentAttributes() + ['guest_id' => 'tamu', 'room_id' => 'kamar', 'down_payment' => 'DP'];
+        return $this->paymentAttributes() + [
+            'guest_id' => 'tamu', 'room_id' => 'kamar', 'down_payment' => 'DP',
+            'discount_type' => 'jenis diskon', 'discount_value' => 'diskon',
+        ];
     }
 
     public function messages(): array
